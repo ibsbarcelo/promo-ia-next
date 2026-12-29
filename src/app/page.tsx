@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   LayoutDashboard, Search, Package, Send, Users, Settings, Sparkles,
   Bell, ChevronDown, Plus, ArrowUpRight, Clock3, CircleCheck,
@@ -24,6 +25,7 @@ const stats = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [active, setActive] = useState("Visão geral");
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -38,7 +40,7 @@ export default function Home() {
         <div className="workspace-label">MENU PRINCIPAL</div>
         <nav>
           {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); }}>
+            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Publicações" && <i className="nav-dot"/>}
             </button>
           ))}
@@ -78,7 +80,7 @@ export default function Home() {
               <h1>Vamos começar? <span>✦</span></h1>
               <p>Organize seus produtos, prepare ofertas e gerencie suas publicações em um só lugar.</p>
             </div>
-            <button className="primary-button" onClick={() => setActive("Produtos")}><Plus size={17}/> Cadastrar produto</button>
+            <button className="primary-button" onClick={() => router.push("/products")}><Plus size={17}/> Cadastrar produto</button>
           </div>
 
           <div className="stats-grid">
