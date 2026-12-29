@@ -40,7 +40,7 @@ export default function Home() {
         <div className="workspace-label">MENU PRINCIPAL</div>
         <nav>
           {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); }}>
+            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); if (label === "Publicações") router.push("/publications"); if (label === "Configurações") router.push("/templates"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Publicações" && <i className="nav-dot"/>}
             </button>
           ))}
@@ -104,7 +104,7 @@ export default function Home() {
               <div className="workflow-icon gold"><Package size={20}/></div><span className="step">ETAPA 02</span>
               <h3>Organize produtos</h3><p>Cadastre preços, links, categorias e informações dos produtos.</p><span className="card-link">Abrir produtos <ArrowUpRight size={15}/></span>
             </button>
-            <button className="workflow-card" onClick={() => setActive("Publicações")}>
+            <button className="workflow-card" onClick={() => router.push("/publications")}>
               <div className="workflow-icon violet"><Send size={20}/></div><span className="step">ETAPA 03</span>
               <h3>Prepare publicações</h3><p>Monte mensagens com seus modelos e revise antes de publicar.</p><span className="card-link">Ver publicações <ArrowUpRight size={15}/></span>
             </button>
