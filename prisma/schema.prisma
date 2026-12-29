@@ -28,3 +28,40 @@ enum ProductStatus {
   ACTIVE
   ARCHIVED
 }
+
+model MessageTemplate {
+  id        String   @id @default(cuid())
+  name      String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Publication {
+  id          String            @id @default(cuid())
+  productId   String?
+  templateId  String?
+  message     String
+  channel     PublicationChannel @default(WHATSAPP)
+  status      PublicationStatus  @default(DRAFT)
+  scheduledAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([scheduledAt])
+}
+
+enum PublicationChannel {
+  WHATSAPP
+  INSTAGRAM
+  TIKTOK
+}
+
+enum PublicationStatus {
+  DRAFT
+  APPROVED
+  SCHEDULED
+  SENT
+  CANCELLED
+}
