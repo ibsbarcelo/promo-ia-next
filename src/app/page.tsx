@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Search, Package, Send, Users, Settings, Sparkles,
+  LayoutDashboard, Search, Package, Send, Users, Settings, Sparkles, MessageSquareText,
   Bell, ChevronDown, Plus, ArrowUpRight, Clock3, CircleCheck,
   MessageCircle, ChartNoAxesCombined, Menu, X
 } from "lucide-react";
@@ -13,6 +13,7 @@ const navigation = [
   { label: "Garimpar ofertas", icon: Search },
   { label: "Produtos", icon: Package },
   { label: "Publicações", icon: Send },
+  { label: "Modelos", icon: MessageSquareText },
   { label: "Meus grupos", icon: Users },
   { label: "Configurações", icon: Settings }
 ];
@@ -40,7 +41,7 @@ export default function Home() {
         <div className="workspace-label">MENU PRINCIPAL</div>
         <nav>
           {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); if (label === "Publicações") router.push("/publications"); if (label === "Configurações") router.push("/templates"); }}>
+            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); if (label === "Publicações") router.push("/publications"); if (label === "Modelos") router.push("/templates"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Publicações" && <i className="nav-dot"/>}
             </button>
           ))}
