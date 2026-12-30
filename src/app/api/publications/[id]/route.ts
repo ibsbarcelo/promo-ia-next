@@ -11,7 +11,7 @@ export async function PATCH(request:NextRequest,context:Context) {
   let scheduledAt:Date|null|undefined;
   if(status==="SCHEDULED"){scheduledAt=new Date(body.scheduledAt);if(!body.scheduledAt||Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now())return NextResponse.json({error:"Informe uma data e horário futuros para agendar."},{status:400});}
   else if(status==="CANCELLED"||status==="DRAFT")scheduledAt=null;
-  const result=await prisma.publication.updateMany({where:{id,userId:user.id},data:{status,...(scheduledAt!==undefined?{scheduledAt}:{})}});
+  const result=await prisma.publication.updateMany({where:{id,userId:user.id},data:{status:status as "DRAFT"|"APPROVED"|"SCHEDULED"|"CANCELLED",...(scheduledAt!==undefined?{scheduledAt}:{})}});
   if(!result.count)return NextResponse.json({error:"Publicação não encontrada."},{status:404});
   return NextResponse.json(await prisma.publication.findFirst({where:{id,userId:user.id}}));
  } catch { return NextResponse.json({error:"Não foi possível atualizar a publicação."},{status:503}); }
