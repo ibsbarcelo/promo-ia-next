@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { planAutomation } from "@/lib/automation-planner";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +20,22 @@ export async function GET() {
       select: { id: true, message: true, createdAt: true, product: { select: { name: true } } }
     });
     const targets = (settings?.targets ?? []).filter(target => target.group.active).map(target => target.group);
+    const queue = publications.map(item => ({
+      id: item.id,
+      message: item.message,
+      createdAt: item.createdAt,
+      productName: item.product?.name ?? null
+    }));
+    const plan = settings ? planAutomation({
+      now: new Date(),
+      settings,
+      publications: queue,
+      groups: targets
+    }) : [];
     return NextResponse.json({
-      publications: publications.map(item => ({
-        id: item.id,
-        message: item.message,
-        createdAt: item.createdAt,
-        productName: item.product?.name ?? null
-      })),
+      publications: queue,
       targets,
+      plan,
       settings: settings ? {
         daysOfWeek: settings.daysOfWeek,
         startTime: settings.startTime,
