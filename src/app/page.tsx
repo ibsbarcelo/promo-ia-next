@@ -41,7 +41,7 @@ export default function Home() {
         <div className="workspace-label">MENU PRINCIPAL</div>
         <nav>
           {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); if (label === "Publicações") router.push("/publications"); if (label === "Modelos") router.push("/templates"); }}>
+            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); if (label === "Publicações") router.push("/publications"); if (label === "Modelos") router.push("/templates"); if (label === "Meus grupos") router.push("/groups"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Publicações" && <i className="nav-dot"/>}
             </button>
           ))}
@@ -109,7 +109,7 @@ export default function Home() {
               <div className="workflow-icon violet"><Send size={20}/></div><span className="step">ETAPA 03</span>
               <h3>Prepare publicações</h3><p>Monte mensagens com seus modelos e revise antes de publicar.</p><span className="card-link">Ver publicações <ArrowUpRight size={15}/></span>
             </button>
-            <button className="workflow-card" onClick={() => setActive("Meus grupos")}>
+            <button className="workflow-card" onClick={() => router.push("/groups")}>
               <div className="workflow-icon green"><MessageCircle size={20}/></div><span className="step">ETAPA 04</span>
               <h3>Gerencie grupos</h3><p>Organize os destinos das suas divulgações no WhatsApp.</p><span className="card-link">Meus grupos <ArrowUpRight size={15}/></span>
             </button>
