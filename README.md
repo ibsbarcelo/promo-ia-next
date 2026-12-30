@@ -36,3 +36,20 @@ Abra http://localhost:3000.
 - Rascunhos de publicação e aprovação manual.
 
 **Importante:** esta fundação ainda não tem autenticação nem isolamento multiusuário. Não use com dados reais ou exponha publicamente antes de implementar login, autorização por usuário, proteção das rotas e validação de segurança.
+
+
+## Contas e isolamento de dados
+- Cadastro e login por e-mail e senha.
+- Senhas armazenadas com hash bcrypt (12 rounds).
+- Sessão assinada em cookie HTTP-only, SameSite=Lax e Secure em produção.
+- Produtos, modelos e publicações filtrados pelo identificador do usuário no servidor.
+- As rotas de API exigem sessão válida; o middleware direciona visitantes para /login.
+
+## Configuração obrigatória antes de executar
+1. Configure um PostgreSQL exclusivo para este projeto.
+2. Defina `DATABASE_URL` e um `AUTH_SECRET` aleatório com no mínimo 32 caracteres.
+3. Rode `npm install`.
+4. Rode `npm run db:push` para criar as tabelas no banco novo.
+5. Rode `npm run dev`.
+
+Não reutilize o banco de dados do sistema anterior. A autenticação ainda precisa de testes de segurança, proteção contra abuso/tentativas repetidas e validação de implantação antes de disponibilizar o serviço publicamente.
