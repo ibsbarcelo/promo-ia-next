@@ -3,7 +3,8 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, Clock3, Users, AlertCircle, Save, LoaderCircle } from "lucide-react";
 
-type Group = { id: string; name: string };\ntype QueueItem = { id: string; message: string; createdAt: string; productName: string | null };
+type Group = { id: string; name: string };
+type QueueItem = { id: string; message: string; createdAt: string; productName: string | null };
 type Settings = { enabled:boolean; daysOfWeek:number[]; startTime:string; endTime:string; minIntervalMinutes:number; maxIntervalMinutes:number; productsPerDispatch:number; groupsPerDispatch:number; dailyMessageLimit:number; targetGroupIds:string[] };
 const initial:Settings={enabled:false,daysOfWeek:[1,2,3,4,5,6,0],startTime:"09:00",endTime:"21:00",minIntervalMinutes:60,maxIntervalMinutes:120,productsPerDispatch:1,groupsPerDispatch:1,dailyMessageLimit:10,targetGroupIds:[]};
 const days=[{value:1,label:"Seg"},{value:2,label:"Ter"},{value:3,label:"Qua"},{value:4,label:"Qui"},{value:5,label:"Sex"},{value:6,label:"Sáb"},{value:0,label:"Dom"}];
