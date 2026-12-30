@@ -15,6 +15,7 @@ const navigation = [
   { label: "Publicações", icon: Send },
   { label: "Modelos", icon: MessageSquareText },
   { label: "Meus grupos", icon: Users },
+  { label: "Automação", icon: Clock3 },
   { label: "Configurações", icon: Settings }
 ];
 
@@ -41,7 +42,7 @@ export default function Home() {
         <div className="workspace-label">MENU PRINCIPAL</div>
         <nav>
           {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); if (label === "Publicações") router.push("/publications"); if (label === "Modelos") router.push("/templates"); if (label === "Meus grupos") router.push("/groups"); }}>
+            <button key={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => { setActive(label); setMenuOpen(false); if (label === "Produtos") router.push("/products"); if (label === "Publicações") router.push("/publications"); if (label === "Modelos") router.push("/templates"); if (label === "Meus grupos") router.push("/groups"); if (label === "Automação") router.push("/automation"); }}>
               <Icon size={18}/><span>{label}</span>{label === "Publicações" && <i className="nav-dot"/>}
             </button>
           ))}
