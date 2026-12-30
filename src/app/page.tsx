@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   LayoutDashboard, Search, Package, Send, Users, Settings, Sparkles, MessageSquareText,
-  Bell, ChevronDown, Plus, ArrowUpRight, Clock3, CircleCheck,
+  Bell, ChevronDown, Plus, ArrowUpRight, Clock3, CircleCheck, LogOut,
   MessageCircle, ChartNoAxesCombined, Menu, X
 } from "lucide-react";
 
@@ -70,7 +70,7 @@ export default function Home() {
           <div className="top-actions">
             <span className="environment"><i/> Ambiente novo</span>
             <button className="icon-button" aria-label="Notificações"><Bell size={18}/><b/></button>
-            <div className="top-avatar">PP</div>
+            <button className="logout-button" onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.href="/login";}}><LogOut size={15}/> Sair</button><div className="top-avatar">PP</div>
           </div>
         </header>
 
