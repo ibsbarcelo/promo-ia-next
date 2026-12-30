@@ -16,6 +16,7 @@ model User {
   templates    MessageTemplate[]
   publications Publication[]
   groups       WhatsAppGroup[]
+  automationSettings AutomationSettings?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 }
@@ -97,6 +98,35 @@ model WhatsAppGroup {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  targets AutomationGroupTarget[]
 
   @@index([userId, active, createdAt])
+}
+
+model AutomationSettings {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled Boolean @default(false)
+  daysOfWeek Int[] @default([1, 2, 3, 4, 5, 6, 0])
+  startTime String @default("09:00")
+  endTime String @default("21:00")
+  minIntervalMinutes Int @default(60)
+  maxIntervalMinutes Int @default(120)
+  productsPerDispatch Int @default(1)
+  groupsPerDispatch Int @default(1)
+  dailyMessageLimit Int @default(10)
+  targets AutomationGroupTarget[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AutomationGroupTarget {
+  id String @id @default(cuid())
+  settingsId String
+  groupId String
+  settings AutomationSettings @relation(fields: [settingsId], references: [id], onDelete: Cascade)
+  group WhatsAppGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  @@unique([settingsId, groupId])
+  @@index([groupId])
 }
