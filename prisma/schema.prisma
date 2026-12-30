@@ -7,11 +7,25 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id        String            @id @default(cuid())
+  name      String
+  email     String            @unique
+  password  String
+  products  Product[]
+  templates MessageTemplate[]
+  publications Publication[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Product {
-  id          String   @id @default(cuid())
-  name        String
-  url         String
-  category    String   @default("Outros")
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  url          String
+  category     String   @default("Outros")
   currentPrice Decimal? @db.Decimal(12, 2)
   oldPrice     Decimal? @db.Decimal(12, 2)
   commission   Decimal? @db.Decimal(5, 2)
@@ -19,49 +33,38 @@ model Product {
   status       ProductStatus @default(ACTIVE)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
-
-  @@index([createdAt])
-  @@index([category])
+  @@index([userId, createdAt])
+  @@index([userId, category])
 }
 
-enum ProductStatus {
-  ACTIVE
-  ARCHIVED
-}
+enum ProductStatus { ACTIVE ARCHIVED }
 
 model MessageTemplate {
   id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
   content   String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  @@index([userId, updatedAt])
 }
 
 model Publication {
-  id          String            @id @default(cuid())
+  id          String @id @default(cuid())
+  userId      String
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   productId   String?
   templateId  String?
   message     String
   channel     PublicationChannel @default(WHATSAPP)
-  status      PublicationStatus  @default(DRAFT)
+  status      PublicationStatus @default(DRAFT)
   scheduledAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-
-  @@index([status, createdAt])
-  @@index([scheduledAt])
+  @@index([userId, status, createdAt])
+  @@index([userId, scheduledAt])
 }
 
-enum PublicationChannel {
-  WHATSAPP
-  INSTAGRAM
-  TIKTOK
-}
-
-enum PublicationStatus {
-  DRAFT
-  APPROVED
-  SCHEDULED
-  SENT
-  CANCELLED
-}
+enum PublicationChannel { WHATSAPP INSTAGRAM TIKTOK }
+enum PublicationStatus { DRAFT APPROVED SCHEDULED SENT CANCELLED }
