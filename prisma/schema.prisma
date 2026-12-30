@@ -17,6 +17,7 @@ model User {
   publications Publication[]
   groups       WhatsAppGroup[]
   automationSettings AutomationSettings?
+  automationDeliveries AutomationDelivery[]
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 }
@@ -71,6 +72,7 @@ model Publication {
   scheduledAt DateTime?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
+  deliveries  AutomationDelivery[]
 
   @@index([userId, status, createdAt])
   @@index([userId, scheduledAt])
@@ -101,6 +103,7 @@ model WhatsAppGroup {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   targets AutomationGroupTarget[]
+  deliveries AutomationDelivery[]
 
   @@index([userId, active, createdAt])
 }
@@ -131,4 +134,32 @@ model AutomationGroupTarget {
   group WhatsAppGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   @@unique([settingsId, groupId])
   @@index([groupId])
+}
+
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model AutomationDelivery {
+  id            String         @id @default(cuid())
+  userId        String
+  publicationId String
+  groupId       String
+  status        DeliveryStatus @default(PENDING)
+  attempts      Int            @default(0)
+  sentAt        DateTime?
+  lastAttemptAt DateTime?
+  errorMessage  String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publication   Publication    @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  group         WhatsAppGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, groupId])
+  @@index([userId, status, createdAt])
+  @@index([userId, sentAt])
 }
