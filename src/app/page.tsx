@@ -23,14 +23,15 @@ const stats = [
   { label: "Produtos cadastrados", key: "products", note: "Seu catálogo começa aqui", icon: Package },
   { label: "Ofertas prontas", key: "offers", note: "Aguardando publicação", icon: Sparkles },
   { label: "Publicações", key: "publications", note: "Nenhuma publicação ainda", icon: Send },
-  { label: "Grupos conectados", key: "groups", note: "Conecte seus grupos", icon: Users }
+  { label: "Grupos conectados", key: "groups", note: "Conecte seus grupos", icon: Users },
+  { label: "Modelos salvos", key: "templates", note: "Mensagens reutilizáveis", icon: MessageSquareText }
 ];
 
 export default function Home() {
   const router = useRouter();
   const [active, setActive] = useState("Visão geral");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [counts, setCounts] = useState({ products: 0, offers: 0, publications: 0, groups: 0 });
+  const [counts, setCounts] = useState({ products: 0, offers: 0, publications: 0, groups: 0, templates: 0 });
 
   useEffect(() => {
     let active = true;
@@ -39,15 +40,17 @@ export default function Home() {
         const responses = await Promise.all([
           fetch("/api/products", { cache: "no-store" }),
           fetch("/api/publications", { cache: "no-store" }),
-          fetch("/api/groups", { cache: "no-store" })
+          fetch("/api/groups", { cache: "no-store" }),
+          fetch("/api/templates", { cache: "no-store" })
         ]);
         if (responses.some((response) => !response.ok)) return;
-        const [products, publications, groups] = await Promise.all(responses.map((response) => response.json()));
+        const [products, publications, groups, templates] = await Promise.all(responses.map((response) => response.json()));
         if (active) setCounts({
           products: Array.isArray(products) ? products.length : 0,
           offers: Array.isArray(publications) ? publications.filter((item: { status?: string }) => item.status === "APPROVED").length : 0,
           publications: Array.isArray(publications) ? publications.length : 0,
-          groups: Array.isArray(groups) ? groups.length : 0
+          groups: Array.isArray(groups) ? groups.length : 0,
+          templates: Array.isArray(templates) ? templates.length : 0
         });
       } catch {
         // Keep the dashboard available if a summary request temporarily fails.
