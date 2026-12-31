@@ -1,5 +1,6 @@
 import makeWASocket, {
   DisconnectReason,
+  fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import { prisma } from "../src/lib/prisma";
@@ -32,9 +33,15 @@ async function runConnection(): Promise<boolean> {
   });
 
   const { state, saveCreds } = await usePostgresAuthState(userId);
+  const waWebVersion = await fetchLatestWaWebVersion({});
+  if (!waWebVersion.isLatest) {
+    throw new Error("Não foi possível consultar a versão atual do WhatsApp Web; conexão interrompida para evitar erro 405.");
+  }
+  console.log("[WhatsApp] versão atual do WhatsApp Web carregada:", waWebVersion.version.join("."));
   let lastPairingRequest: string | null = null;
   const socket = makeWASocket({
     auth: state,
+    version: waWebVersion.version,
     logger: pino({ level: "warn" }),
     printQRInTerminal: false,
     markOnlineOnConnect: false,
