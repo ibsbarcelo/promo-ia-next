@@ -1,0 +1,16 @@
+services:
+  - type: worker
+    name: promo-ia-whatsapp-worker
+    runtime: node
+    plan: starter
+    region: ohio
+    branch: feature/whatsapp-connection-foundation
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: npm run whatsapp:worker
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: WHATSAPP_WORKER_USER_ID
+        sync: false
+      - key: WHATSAPP_SESSION_ENCRYPTION_KEY
+        sync: false
