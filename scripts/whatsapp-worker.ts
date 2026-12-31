@@ -8,11 +8,12 @@ import {
   usePostgresAuthState,
 } from "../src/lib/whatsapp/auth-state";
 
-const userId = process.env.WHATSAPP_WORKER_USER_ID;
+const configuredUserId = process.env.WHATSAPP_WORKER_USER_ID;
 
-if (!userId) {
+if (!configuredUserId) {
   throw new Error("Defina WHATSAPP_WORKER_USER_ID para iniciar o worker.");
 }
+const userId: string = configuredUserId;
 if (!process.env.WHATSAPP_SESSION_ENCRYPTION_KEY) {
   throw new Error("Defina WHATSAPP_SESSION_ENCRYPTION_KEY no ambiente do worker.");
 }
