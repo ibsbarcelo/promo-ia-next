@@ -28,6 +28,7 @@ async function start() {
   });
 
   const { state, saveCreds } = await usePostgresAuthState(userId);
+  let lastPairingRequest: string | null = null;
   const socket = makeWASocket({
     auth: state,
     logger: pino({ level: "silent" }),
@@ -35,6 +36,28 @@ async function start() {
     markOnlineOnConnect: false,
     syncFullHistory: false,
   });
+
+  const pairingPoll = setInterval(async () => {
+    try {
+      const pending = await prisma.whatsAppConnection.findUnique({
+        where: { id: connection.id },
+        select: { pairingPhoneRequested: true, status: true },
+      });
+      const phone = pending?.pairingPhoneRequested;
+      if (!phone || phone === lastPairingRequest || pending?.status !== "PAIRING_CODE_PENDING") return;
+      lastPairingRequest = phone;
+      const code = await socket.requestPairingCode(phone);
+      await prisma.whatsAppConnection.update({
+        where: { id: connection.id },
+        data: { pairingCodeEncrypted: encryptWhatsAppSecret(code), lastError: null },
+      });
+    } catch {
+      await prisma.whatsAppConnection.update({
+        where: { id: connection.id },
+        data: { status: "ERROR", pairingPhoneRequested: null, pairingCodeEncrypted: null, lastError: "Não foi possível gerar o código de vinculação." },
+      }).catch(() => undefined);
+    }
+  }, 2500);
 
   socket.ev.on("creds.update", async () => {
     try {
@@ -65,6 +88,8 @@ async function start() {
         data: {
           status: "CONNECTED",
           encryptedQr: null,
+          pairingCodeEncrypted: null,
+          pairingPhoneRequested: null,
           phoneNumber: socket.user?.id?.split(":")[0] ?? null,
           displayName: socket.user?.name ?? null,
           lastConnectedAt: new Date(),
@@ -93,6 +118,7 @@ async function start() {
 
   const shutdown = async () => {
     stopping = true;
+    clearInterval(pairingPoll);
     try {
       socket.end(undefined);
     } finally {
