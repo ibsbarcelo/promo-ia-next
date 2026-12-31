@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { decryptWhatsAppSecret } from "@/lib/whatsapp/auth-state";
+import { decryptWhatsAppSecret } from "@/lib/whatsapp/secret";
 
 export const dynamic = "force-dynamic";
 
