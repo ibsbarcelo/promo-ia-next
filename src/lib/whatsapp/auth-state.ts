@@ -93,6 +93,22 @@ export async function usePostgresAuthState(
       return result;
     },
 
+    clear: async () => {
+      await prisma.whatsAppAuthKey.deleteMany({
+        where: { connectionId: connection.id },
+      });
+    },
+
+    listIds: async function* <T extends keyof SignalDataTypeMap>(
+      type: T,
+    ): AsyncIterable<string> {
+      const rows = await prisma.whatsAppAuthKey.findMany({
+        where: { connectionId: connection.id, keyType: String(type) },
+        select: { keyId: true },
+      });
+      for (const row of rows) yield row.keyId;
+    },
+
     set: async (data) => {
       for (const [type, entries] of Object.entries(data)) {
         for (const [keyId, value] of Object.entries(entries ?? {})) {
