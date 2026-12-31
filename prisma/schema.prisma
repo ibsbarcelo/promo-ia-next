@@ -19,6 +19,7 @@ model User {
   automationSettings AutomationSettings?
   automationDeliveries AutomationDelivery[]
   instagramConnection InstagramConnection?
+  whatsappConnection WhatsAppConnection?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 }
@@ -175,4 +176,31 @@ model InstagramConnection {
   username String?
   connectedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+
+enum WhatsAppConnectionStatus {
+  DISCONNECTED
+  CONNECTING
+  QR_PENDING
+  PAIRING_CODE_PENDING
+  CONNECTED
+  RECONNECTING
+  ERROR
+}
+
+model WhatsAppConnection {
+  id                    String                     @id @default(cuid())
+  userId                String                     @unique
+  user                  User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status                WhatsAppConnectionStatus   @default(DISCONNECTED)
+  phoneNumber           String?
+  displayName           String?
+  encryptedAuthState    String?                    @db.Text
+  lastConnectedAt       DateTime?
+  lastError             String?
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+
+  @@index([status, updatedAt])
 }
