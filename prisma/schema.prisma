@@ -203,4 +203,19 @@ model WhatsAppConnection {
   updatedAt             DateTime                   @updatedAt
 
   @@index([status, updatedAt])
+  authKeys WhatsAppAuthKey[]
+}
+
+model WhatsAppAuthKey {
+  id           String            @id @default(cuid())
+  connectionId String
+  connection   WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  keyType      String
+  keyId        String
+  encryptedValue String          @db.Text
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@unique([connectionId, keyType, keyId])
+  @@index([connectionId, keyType])
 }
