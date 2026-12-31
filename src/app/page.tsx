@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   LayoutDashboard, Search, Package, Send, Users, Settings, Sparkles, MessageSquareText,
@@ -20,16 +20,42 @@ const navigation = [
 ];
 
 const stats = [
-  { label: "Produtos cadastrados", value: "0", note: "Seu catálogo começa aqui", icon: Package },
-  { label: "Ofertas prontas", value: "0", note: "Aguardando publicação", icon: Sparkles },
-  { label: "Publicações", value: "0", note: "Nenhuma publicação ainda", icon: Send },
-  { label: "Grupos conectados", value: "0", note: "Conecte seus grupos", icon: Users }
+  { label: "Produtos cadastrados", key: "products", note: "Seu catálogo começa aqui", icon: Package },
+  { label: "Ofertas prontas", key: "offers", note: "Aguardando publicação", icon: Sparkles },
+  { label: "Publicações", key: "publications", note: "Nenhuma publicação ainda", icon: Send },
+  { label: "Grupos conectados", key: "groups", note: "Conecte seus grupos", icon: Users }
 ];
 
 export default function Home() {
   const router = useRouter();
   const [active, setActive] = useState("Visão geral");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [counts, setCounts] = useState({ products: 0, offers: 0, publications: 0, groups: 0 });
+
+  useEffect(() => {
+    let active = true;
+    async function loadDashboard() {
+      try {
+        const responses = await Promise.all([
+          fetch("/api/products", { cache: "no-store" }),
+          fetch("/api/publications", { cache: "no-store" }),
+          fetch("/api/groups", { cache: "no-store" })
+        ]);
+        if (responses.some((response) => !response.ok)) return;
+        const [products, publications, groups] = await Promise.all(responses.map((response) => response.json()));
+        if (active) setCounts({
+          products: Array.isArray(products) ? products.length : 0,
+          offers: Array.isArray(publications) ? publications.filter((item: { status?: string }) => item.status === "APPROVED").length : 0,
+          publications: Array.isArray(publications) ? publications.length : 0,
+          groups: Array.isArray(groups) ? groups.length : 0
+        });
+      } catch {
+        // Keep the dashboard available if a summary request temporarily fails.
+      }
+    }
+    loadDashboard();
+    return () => { active = false; };
+  }, []);
 
   return (
     <main className="app-shell">
@@ -86,10 +112,10 @@ export default function Home() {
           </div>
 
           <div className="stats-grid">
-            {stats.map(({ label, value, note, icon: Icon }) => (
+            {stats.map(({ label, key, note, icon: Icon }) => (
               <article className="stat-card" key={label}>
                 <div className="stat-top"><span>{label}</span><div className="stat-icon"><Icon size={18}/></div></div>
-                <div className="stat-value">{value}</div>
+                <div className="stat-value">{counts[key as keyof typeof counts]}</div>
                 <div className="stat-note">{note}</div>
               </article>
             ))}
