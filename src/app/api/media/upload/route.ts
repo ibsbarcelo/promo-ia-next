@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     }
 
     const timestamp = Math.floor(Date.now() / 1000).toString();
-    const signature = createHash("sha1").update(`timestamp=${timestamp}${apiSecret}`).digest("hex");
+    const signature = createHash("sha1").update(`folder=promo-ia/publicacoes&timestamp=${timestamp}${apiSecret}`).digest("hex");
     const upload = new FormData();
     upload.append("file", file, file.name);
     upload.append("api_key", apiKey);
