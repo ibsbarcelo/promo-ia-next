@@ -14,13 +14,15 @@ if (!configuredUserId) {
   throw new Error("Defina WHATSAPP_WORKER_USER_ID para iniciar o worker.");
 }
 const userId: string = configuredUserId;
+
 if (!process.env.WHATSAPP_SESSION_ENCRYPTION_KEY) {
   throw new Error("Defina WHATSAPP_SESSION_ENCRYPTION_KEY no ambiente do worker.");
 }
 
 let stopping = false;
+let activeSocket: ReturnType<typeof makeWASocket> | null = null;
 
-async function start() {
+async function runConnection(): Promise<boolean> {
   const connection = await prisma.whatsAppConnection.upsert({
     where: { userId },
     create: { userId, status: "CONNECTING" },
@@ -36,6 +38,12 @@ async function start() {
     printQRInTerminal: false,
     markOnlineOnConnect: false,
     syncFullHistory: false,
+  });
+  activeSocket = socket;
+
+  let resolveClosed!: (shouldRetry: boolean) => void;
+  const closed = new Promise<boolean>((resolve) => {
+    resolveClosed = resolve;
   });
 
   const pairingPoll = setInterval(async () => {
@@ -55,7 +63,12 @@ async function start() {
     } catch {
       await prisma.whatsAppConnection.update({
         where: { id: connection.id },
-        data: { status: "ERROR", pairingPhoneRequested: null, pairingCodeEncrypted: null, lastError: "Não foi possível gerar o código de vinculação." },
+        data: {
+          status: "ERROR",
+          pairingPhoneRequested: null,
+          pairingCodeEncrypted: null,
+          lastError: "Não foi possível gerar o código de vinculação.",
+        },
       }).catch(() => undefined);
     }
   }, 2500);
@@ -99,49 +112,70 @@ async function start() {
       });
     }
 
-    if (update.connection === "close" && !stopping) {
+    if (update.connection === "close") {
       const statusCode = (update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)
         ?.output?.statusCode;
       const loggedOut = statusCode === DisconnectReason.loggedOut;
       await prisma.whatsAppConnection.update({
         where: { id: connection.id },
         data: {
-          status: loggedOut ? "DISCONNECTED" : "RECONNECTING",
+          status: loggedOut ? "DISCONNECTED" : stopping ? "DISCONNECTED" : "RECONNECTING",
           encryptedQr: null,
           lastError: loggedOut
             ? "A sessão foi encerrada pelo WhatsApp. É necessário vincular novamente."
-            : "A conexão caiu. O worker precisa ser reiniciado para tentar novamente.",
+            : stopping
+              ? null
+              : "A conexão caiu. O serviço tentará reconectar automaticamente.",
         },
-      });
-        process.exitCode = 1;
+      }).catch(() => undefined);
+      resolveClosed(!loggedOut && !stopping);
     }
   });
 
-  const shutdown = async () => {
-    stopping = true;
-    clearInterval(pairingPoll);
-    try {
-      socket.end(undefined);
-    } finally {
-      await prisma.whatsAppConnection.update({
-        where: { id: connection.id },
-        data: { status: "DISCONNECTED", encryptedQr: null },
-      });
-      await prisma.$disconnect();
-    }
-  };
-
-  process.once("SIGINT", () => void shutdown());
-  process.once("SIGTERM", () => void shutdown());
+  const shouldRetry = await closed;
+  clearInterval(pairingPoll);
+  if (activeSocket === socket) activeSocket = null;
+  return shouldRetry;
 }
 
-start().catch(async () => {
-  if (userId) {
+async function main() {
+  const shutdown = () => {
+    stopping = true;
+    activeSocket?.end(undefined);
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+
+  try {
+    let retry = true;
+    while (!stopping && retry) {
+      try {
+        retry = await runConnection();
+      } catch {
+        await prisma.whatsAppConnection.updateMany({
+          where: { userId },
+          data: {
+            status: stopping ? "DISCONNECTED" : "ERROR",
+            lastError: "O serviço de conexão encontrou uma falha. Tentará novamente se possível.",
+          },
+        }).catch(() => undefined);
+        retry = !stopping;
+      }
+
+      if (retry && !stopping) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+      }
+    }
+  } finally {
     await prisma.whatsAppConnection.updateMany({
       where: { userId },
-      data: { status: "ERROR", lastError: "O serviço de conexão não conseguiu iniciar." },
+      data: { status: "DISCONNECTED", encryptedQr: null },
     }).catch(() => undefined);
+    await prisma.$disconnect();
   }
+}
+
+void main().catch(async () => {
   await prisma.$disconnect();
   process.exitCode = 1;
 });
