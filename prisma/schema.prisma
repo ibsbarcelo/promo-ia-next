@@ -18,6 +18,7 @@ model User {
   groups       WhatsAppGroup[]
   automationSettings AutomationSettings?
   automationDeliveries AutomationDelivery[]
+  instagramConnection InstagramConnection?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 }
@@ -162,4 +163,15 @@ model AutomationDelivery {
   @@unique([publicationId, groupId])
   @@index([userId, status, createdAt])
   @@index([userId, sentAt])
+}
+
+model InstagramConnection {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  encryptedAccessToken String
+  instagramAccountId String?
+  username String?
+  connectedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
