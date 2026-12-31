@@ -4,10 +4,8 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import pino from "pino";
 import { prisma } from "../src/lib/prisma";
-import {
-  encryptWhatsAppSecret,
-  usePostgresAuthState,
-} from "../src/lib/whatsapp/auth-state";
+import { encryptWhatsAppSecret } from "../src/lib/whatsapp/secret";
+import { usePostgresAuthState } from "../src/lib/whatsapp/auth-state";
 
 const configuredUserId = process.env.WHATSAPP_WORKER_USER_ID;
 
