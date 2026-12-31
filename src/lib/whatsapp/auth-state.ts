@@ -5,6 +5,7 @@ import {
   type SignalDataTypeMap,
 } from "@whiskeysockets/baileys";
 import { encryptWhatsAppSecret, decryptWhatsAppSecret } from "@/lib/whatsapp/secret";
+import { prisma } from "@/lib/prisma";
 /**
  * Baileys auth state backed by PostgreSQL. Credentials and each Signal key
  * are encrypted independently with AES-256-GCM before being persisted.
