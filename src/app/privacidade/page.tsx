@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <h2>Uso e compartilhamento</h2>
       <p>Os dados são utilizados para fornecer, proteger e melhorar as funcionalidades do Promo IA. Não vendemos dados pessoais. Podemos utilizar fornecedores de infraestrutura e serviços técnicos para operar o aplicativo, sujeitos a obrigações de segurança e confidencialidade.</p>
       <h2>Segurança e retenção</h2>
-      <p>Adotamos medidas técnicas razoáveis para proteger as informações. Os dados são mantidos enquanto necessários à prestação do serviço ou ao cumprimento de obrigações legais.</p>
+      <p>Cuidamos das informações cadastradas no Promo IA e buscamos mantê-las protegidas contra acessos não autorizados. Os dados são mantidos enquanto necessários à prestação do serviço ou ao cumprimento de obrigações legais.</p>
       <h2>Seus direitos e contato</h2>
       <p>Para solicitar acesso, correção ou exclusão de dados, ou esclarecer dúvidas sobre privacidade, entre em contato pelo e-mail informado na página de cadastro do aplicativo.</p>
       <p>Esta política poderá ser atualizada para refletir mudanças no serviço ou nas exigências legais.</p>
