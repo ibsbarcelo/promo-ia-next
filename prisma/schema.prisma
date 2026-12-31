@@ -198,6 +198,8 @@ model WhatsAppConnection {
   displayName           String?
   encryptedAuthState    String?                    @db.Text
   encryptedQr           String?                    @db.Text
+  pairingPhoneRequested String?
+  pairingCodeEncrypted  String?                    @db.Text
   lastConnectedAt       DateTime?
   lastError             String?
   createdAt             DateTime                   @default(now())
