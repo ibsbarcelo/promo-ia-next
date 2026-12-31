@@ -21,6 +21,7 @@ if (!process.env.WHATSAPP_SESSION_ENCRYPTION_KEY) {
 
 let stopping = false;
 let activeSocket: ReturnType<typeof makeWASocket> | null = null;
+let resolveActiveShutdown: (() => void) | null = null;
 
 async function runConnection(): Promise<boolean> {
   const connection = await prisma.whatsAppConnection.upsert({
@@ -45,6 +46,7 @@ async function runConnection(): Promise<boolean> {
   const closed = new Promise<boolean>((resolve) => {
     resolveClosed = resolve;
   });
+  resolveActiveShutdown = () => resolveClosed(false);
 
   const pairingPoll = setInterval(async () => {
     try {
@@ -135,6 +137,7 @@ async function runConnection(): Promise<boolean> {
   const shouldRetry = await closed;
   clearInterval(pairingPoll);
   if (activeSocket === socket) activeSocket = null;
+  resolveActiveShutdown = null;
   return shouldRetry;
 }
 
@@ -142,6 +145,7 @@ async function main() {
   const shutdown = () => {
     stopping = true;
     activeSocket?.end(undefined);
+    resolveActiveShutdown?.();
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
