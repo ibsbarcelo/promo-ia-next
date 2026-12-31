@@ -22,7 +22,7 @@ function encryptionKey(): Buffer {
   return key;
 }
 
-function encrypt(value: unknown): string {
+export function encryptWhatsAppSecret(value: unknown): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv(ALGORITHM, encryptionKey(), iv);
   const plaintext = Buffer.from(JSON.stringify(value, BufferJSON.replacer), "utf8");
@@ -32,7 +32,7 @@ function encrypt(value: unknown): string {
   return [iv, tag, ciphertext].map((part) => part.toString("base64")).join(".");
 }
 
-function decrypt<T>(value: string): T {
+export function decryptWhatsAppSecret<T>(value: string): T {
   const [ivPart, tagPart, ciphertextPart] = value.split(".");
   if (!ivPart || !tagPart || !ciphertextPart) {
     throw new Error("Registro de autenticação do WhatsApp inválido.");
@@ -68,7 +68,7 @@ export async function usePostgresAuthState(
   });
 
   const creds = connection.encryptedAuthState
-    ? decrypt<ReturnType<typeof initAuthCreds>>(connection.encryptedAuthState)
+    ? decryptWhatsAppSecret<ReturnType<typeof initAuthCreds>>(connection.encryptedAuthState)
     : initAuthCreds();
 
   const keys: AuthenticationState["keys"] = {
@@ -88,7 +88,7 @@ export async function usePostgresAuthState(
 
       const result: { [id: string]: SignalDataTypeMap[T] } = {};
       for (const row of rows) {
-        result[row.keyId] = decrypt<SignalDataTypeMap[T]>(row.encryptedValue);
+        result[row.keyId] = decryptWhatsAppSecret<SignalDataTypeMap[T]>(row.encryptedValue);
       }
       return result;
     },
@@ -115,9 +115,9 @@ export async function usePostgresAuthState(
               connectionId: connection.id,
               keyType: type,
               keyId,
-              encryptedValue: encrypt(value),
+              encryptedValue: encryptWhatsAppSecret(value),
             },
-            update: { encryptedValue: encrypt(value) },
+            update: { encryptedValue: encryptWhatsAppSecret(value) },
           });
         }
       }
@@ -129,7 +129,7 @@ export async function usePostgresAuthState(
     saveCreds: async () => {
       await prisma.whatsAppConnection.update({
         where: { id: connection.id },
-        data: { encryptedAuthState: encrypt(creds) },
+        data: { encryptedAuthState: encryptWhatsAppSecret(creds) },
       });
     },
   };
