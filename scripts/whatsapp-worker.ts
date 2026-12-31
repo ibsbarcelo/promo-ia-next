@@ -35,7 +35,7 @@ async function runConnection(): Promise<boolean> {
   let lastPairingRequest: string | null = null;
   const socket = makeWASocket({
     auth: state,
-    logger: pino({ level: "silent" }),
+    logger: pino({ level: "warn" }),
     printQRInTerminal: false,
     markOnlineOnConnect: false,
     syncFullHistory: false,
@@ -57,12 +57,15 @@ async function runConnection(): Promise<boolean> {
       const phone = pending?.pairingPhoneRequested;
       if (!phone || phone === lastPairingRequest || pending?.status !== "PAIRING_CODE_PENDING") return;
       lastPairingRequest = phone;
+      console.log("[WhatsApp] solicitando código de vinculação.");
       const code = await socket.requestPairingCode(phone);
+      console.log("[WhatsApp] código de vinculação gerado.");
       await prisma.whatsAppConnection.update({
         where: { id: connection.id },
         data: { pairingCodeEncrypted: encryptWhatsAppSecret(code), lastError: null },
       });
-    } catch {
+    } catch (error) {
+      console.error("[WhatsApp] falha ao gerar código:", error);
       await prisma.whatsAppConnection.update({
         where: { id: connection.id },
         data: {
@@ -115,6 +118,7 @@ async function runConnection(): Promise<boolean> {
     }
 
     if (update.connection === "close") {
+      console.error("[WhatsApp] conexão encerrada:", update.lastDisconnect?.error ?? "sem detalhe");
       const statusCode = (update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)
         ?.output?.statusCode;
       const loggedOut = statusCode === DisconnectReason.loggedOut;
@@ -155,7 +159,8 @@ async function main() {
     while (!stopping && retry) {
       try {
         retry = await runConnection();
-      } catch {
+      } catch (error) {
+        console.error("[WhatsApp] falha no worker:", error);
         await prisma.whatsAppConnection.updateMany({
           where: { userId },
           data: {
