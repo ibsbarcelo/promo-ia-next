@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,10 @@ export async function GET(request: NextRequest) {
     jar.set("ig_oauth_state", "", { path: "/", maxAge: 0 });
     jar.set("ig_oauth_user", "", { path: "/", maxAge: 0 });
   };
-  if (!user || !expectedState || !actualState || expectedState !== actualState || !jar.get("ig_oauth_user")?.value) {
+  const expectedUser = jar.get("ig_oauth_user")?.value;
+  const actualUser = user ? createHash("sha256").update(user.id).digest("hex") : "";
+  const userMatches = Boolean(expectedUser && actualUser && expectedUser.length === actualUser.length && timingSafeEqual(Buffer.from(expectedUser), Buffer.from(actualUser)));
+  if (!user || !expectedState || !actualState || expectedState !== actualState || !userMatches) {
     clear(); url.searchParams.set("instagram", "state_error"); return NextResponse.redirect(url);
   }
   const code = request.nextUrl.searchParams.get("code");
