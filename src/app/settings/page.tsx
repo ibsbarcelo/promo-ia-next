@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import QRCode from "qrcode";
 import { ArrowLeft, Instagram, CheckCircle2, AlertCircle, LoaderCircle, MessageCircle } from "lucide-react";
 
 type InstagramStatus = { connected: boolean; connection: { username: string | null; instagramAccountId: string | null; connectedAt: string } | null };
@@ -11,6 +12,17 @@ export default function SettingsPage() {
  const [whatsApp,setWhatsApp]=useState<WhatsAppStatus>({available:false,connected:false,status:"DISCONNECTED"});
  const [loading,setLoading]=useState(true);
  const [notice,setNotice]=useState("");
+ const [phone,setPhone]=useState("+55");
+ const [pairingCode,setPairingCode]=useState("");
+ const [qrImage,setQrImage]=useState("");
+ const [waBusy,setWaBusy]=useState(false);
+
+ const refreshWhatsApp=useCallback(async()=>{
+  try{
+   const response=await fetch("/api/integrations/whatsapp/status",{cache:"no-store"});
+   if(response.ok){const data=await response.json();setWhatsApp(data);}
+  }catch{}
+ },[]);
 
  useEffect(()=>{
   const p=new URLSearchParams(window.location.search);
@@ -22,6 +34,51 @@ export default function SettingsPage() {
    fetch("/api/integrations/whatsapp/status",{cache:"no-store"}).then(r=>r.json())
   ]).then(([instagram,wa])=>{setStatus(instagram);setWhatsApp(wa);}).finally(()=>setLoading(false));
  },[]);
+
+ useEffect(()=>{
+  if(whatsApp.connected)return;
+  const timer=window.setInterval(refreshWhatsApp,3000);
+  return ()=>window.clearInterval(timer);
+ },[whatsApp.connected,refreshWhatsApp]);
+
+ useEffect(()=>{
+  let cancelled=false;
+  const loadQr=async()=>{
+   if(whatsApp.status!=="QR_PENDING"){setQrImage("");return;}
+   try{
+    const response=await fetch("/api/integrations/whatsapp/qr",{cache:"no-store"});
+    if(!response.ok)return;
+    const data=await response.json();
+    if(data.available&&data.qr){
+     const image=await QRCode.toDataURL(data.qr,{width:240,margin:1});
+     if(!cancelled)setQrImage(image);
+    }
+   }catch{}
+  };
+  void loadQr();
+  const timer=window.setInterval(loadQr,3000);
+  return ()=>{cancelled=true;window.clearInterval(timer);};
+ },[whatsApp.status]);
+
+ const requestPairing=async()=>{
+  setWaBusy(true);setPairingCode("");setNotice("");
+  try{
+   const response=await fetch("/api/integrations/whatsapp/pairing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phoneNumber:phone.trim()})});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Não foi possível solicitar o código.");
+   setNotice("Solicitação registrada. Aguarde o worker gerar o código.");
+   const started=Date.now();
+   const poll=window.setInterval(async()=>{
+    try{
+     const result=await fetch("/api/integrations/whatsapp/pairing",{cache:"no-store"});
+     const payload=await result.json();
+     if(payload.ready&&payload.code){setPairingCode(payload.code);window.clearInterval(poll);setWaBusy(false);}
+     else if(result.status===409){setNotice(payload.error||"Falha ao gerar o código.");window.clearInterval(poll);setWaBusy(false);}
+     else if(Date.now()-started>60000){setNotice("O código ainda não chegou. Verifique se o serviço de conexão está ativo.");window.clearInterval(poll);setWaBusy(false);}
+    }catch{}
+   },2000);
+  }catch(error){setNotice(error instanceof Error?error.message:"Erro ao solicitar código.");setWaBusy(false);}
+ };
 
  return <main className="products-page">
   <header className="products-top"><Link href="/" className="back-link"><ArrowLeft size={17}/> Voltar ao painel</Link><span className="products-brand">Promo IA</span></header>
@@ -36,9 +93,15 @@ export default function SettingsPage() {
    </section>
    <section className="product-form" style={{marginTop:20}}>
     <h2><MessageCircle size={22}/> WhatsApp</h2>
-    {loading?<p><LoaderCircle/> Verificando conexão...</p>:whatsApp.connected?<p><CheckCircle2 color="green"/> WhatsApp conectado {whatsApp.connection?.phoneNumber ? "("+whatsApp.connection.phoneNumber+")" : ""}</p>:<p><AlertCircle/> Conexão ainda não disponível.</p>}
-    <p>Estamos preparando a conexão por QR Code e código de vinculação. O serviço de conexão ainda não foi iniciado, portanto nenhum QR Code será exibido como se estivesse funcionando.</p>
-    <button className="primary-button" type="button" disabled title="Disponível após a implantação do serviço de conexão">Conexão em preparação</button>
+    {loading?<p><LoaderCircle/> Verificando conexão...</p>:whatsApp.connected?<p><CheckCircle2 color="green"/> WhatsApp conectado {whatsApp.connection?.phoneNumber ? "("+whatsApp.connection.phoneNumber+")" : ""}</p>:<p><AlertCircle/> Status: {whatsApp.status}</p>}
+    <p>Quando o serviço de conexão estiver ativo, você poderá vincular o WhatsApp por QR Code ou pelo número de telefone.</p>
+    {qrImage&&<div style={{margin:"16px 0",textAlign:"center"}}><img src={qrImage} alt="QR Code para conectar o WhatsApp" width="240" height="240"/><p>Abra o WhatsApp no celular e acesse Dispositivos conectados para ler o código.</p></div>}
+    <label htmlFor="wa-phone">Telefone com código do país</label>
+    <input id="wa-phone" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+5511999999999" />
+    <button className="primary-button" type="button" onClick={requestPairing} disabled={waBusy||whatsApp.connected}>{waBusy?"Aguardando código...":"Gerar código de vinculação"}</button>
+    {pairingCode&&<p role="status" style={{fontSize:24,fontWeight:700,letterSpacing:3,marginTop:16}}>{pairingCode}</p>}
+    {notice&&<p role="status">{notice}</p>}
+    <p style={{fontSize:13,marginTop:12}}>A conexão depende do worker estar ativo no servidor. O envio manual pelo WhatsApp continua disponível.</p>
    </section>
   </section>
  </main>;
