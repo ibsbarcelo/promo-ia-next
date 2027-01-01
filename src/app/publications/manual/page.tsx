@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Send, CheckCircle2, LoaderCircle, MessageCircle, Users, ExternalLink, Copy, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle2, LoaderCircle, MessageCircle, Users, ExternalLink, Copy, Image as ImageIcon, RefreshCw } from "lucide-react";
 
 type Publication = { id: string; message: string; mediaUrl: string | null; channel: string; status: string; createdAt: string };
 type Group = { id: string; name: string; active: boolean };
@@ -36,6 +36,7 @@ export default function ManualSendPage() {
   useEffect(() => { void load(); }, []);
 
   const group = useMemo(() => groups.find(item => item.id === selectedGroup), [groups, selectedGroup]);
+  function dateLabel(value: string) { return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
 
   function openWhatsApp(item: Publication) {
     if (!group) { setError("Cadastre ou selecione um grupo ativo antes de continuar."); return; }
@@ -63,7 +64,7 @@ export default function ManualSendPage() {
   return <main className="products-page">
     <header className="products-top"><Link href="/publications" className="back-link"><ArrowLeft size={17}/> Voltar às publicações</Link><span className="products-brand">Promo IA</span></header>
     <section className="products-content">
-      <div className="products-title-row"><div><div className="products-eyebrow">WHATSAPP</div><h1>Central de envios manuais</h1><p>Organize suas ofertas e envie pessoalmente para cada grupo.</p></div></div>
+      <div className="products-title-row"><div><div className="products-eyebrow">WHATSAPP</div><h1>Central de envios manuais</h1><p>Organize suas ofertas e envie pessoalmente para cada grupo.</p></div><button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}><RefreshCw size={16}/> Atualizar fila</button></div>
       <section className="panel template-form">
         <div className="panel-heading"><div><h3>Grupo de destino</h3><p>Selecione para qual grupo você vai enviar esta oferta.</p></div><Users size={19}/></div>
         {groups.length ? <select value={selectedGroup} onChange={event => setSelectedGroup(event.target.value)}><option value="">Selecione um grupo</option>{groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select> : <p className="auth-hint">Nenhum grupo ativo cadastrado. Cadastre seus grupos em Meus grupos.</p>}
@@ -74,7 +75,7 @@ export default function ManualSendPage() {
       {error && <div className="products-error">{error}</div>}
       <div className="panel-heading" style={{marginTop:24}}><div><h3>Ofertas prontas para enviar</h3><p>{items.length} oferta(s) aguardando divulgação</p></div><MessageCircle size={19}/></div>
       {loading ? <div className="products-empty"><LoaderCircle className="spin" size={20}/> Carregando fila...</div> : items.length === 0 ? <div className="products-empty"><div className="products-empty-icon"><CheckCircle2 size={24}/></div><strong>Nenhuma oferta aguardando</strong><p>Prepare uma publicação com o canal WhatsApp para ela aparecer aqui.</p><Link className="primary-button" href="/publications">Preparar publicação</Link></div> : items.map(item => <article className="template-card" key={item.id}>
-        <div className="template-card-top"><strong>Oferta · {item.status === "APPROVED" ? "Aprovada" : "Rascunho"}</strong><span className="category-chip">WhatsApp</span></div>
+        <div className="template-card-top"><strong>Oferta · {item.status === "APPROVED" ? "Aprovada" : "Rascunho"}</strong><span className="category-chip">{dateLabel(item.createdAt)}</span></div>
         <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
         {item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}
         <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:14}}>
@@ -83,7 +84,7 @@ export default function ManualSendPage() {
         </div>
       </article>)}
       <div className="panel-heading" style={{marginTop:28}}><div><h3>Histórico de enviadas</h3><p>{sentItems.length} oferta(s) marcada(s) como enviada(s)</p></div><CheckCircle2 size={19}/></div>
-      {!loading && (sentItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta no histórico ainda</strong><p>Quando você marcar uma oferta como enviada, ela aparecerá aqui.</p></div> : sentItems.map(item => <article className="template-card" key={item.id}><div className="template-card-top"><strong>Oferta enviada</strong><span className="category-chip">WhatsApp</span></div><p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>{item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}</article>))}
+      {!loading && (sentItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta no histórico ainda</strong><p>Quando você marcar uma oferta como enviada, ela aparecerá aqui.</p></div> : sentItems.map(item => <article className="template-card" key={item.id}><div className="template-card-top"><strong>Oferta enviada</strong><span className="category-chip">{dateLabel(item.createdAt)}</span></div><p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>{item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}</article>))}
     </section>
   </main>;
 }
