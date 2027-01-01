@@ -54,7 +54,7 @@ export default function ManualSendPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível atualizar a publicação.");
       setItems(current => current.filter(item => item.id !== id));
-      setSentItems(current => [data, ...current]);
+      setSentItems(current => [data.publication, ...current]);
       setNotice("Oferta marcada como enviada.");
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao atualizar."); }
     finally { setBusy(""); }
