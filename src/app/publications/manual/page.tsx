@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Send, CheckCircle2, LoaderCircle, MessageCircle, Users, ExternalLink, Copy, Image as ImageIcon, RefreshCw } from "lucide-react";
 
-type Publication = { id: string; message: string; mediaUrl: string | null; channel: string; status: string; createdAt: string; updatedAt?: string };
+type Publication = { id: string; message: string; mediaUrl: string | null; channel: string; status: string; createdAt: string; updatedAt?: string; scheduledAt?: string | null };
 type Group = { id: string; name: string; active: boolean };
 
 export default function ManualSendPage() {
@@ -28,7 +28,7 @@ export default function ManualSendPage() {
       if (!pubResponse.ok) throw new Error(pubData.error || "Não foi possível carregar a fila.");
       if (!groupResponse.ok) throw new Error(groupData.error || "Não foi possível carregar os grupos.");
       const whatsappItems = Array.isArray(pubData) ? pubData.filter((item: Publication) => item.channel === "WHATSAPP") : [];
-      setItems(whatsappItems.filter((item: Publication) => ["DRAFT", "APPROVED"].includes(item.status)).sort((a: Publication, b: Publication) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setItems(whatsappItems.filter((item: Publication) => ["DRAFT", "APPROVED"].includes(item.status) || (item.status === "SCHEDULED" && !!item.scheduledAt && new Date(item.scheduledAt).getTime() <= Date.now())).sort((a: Publication, b: Publication) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
       setSentItems(whatsappItems.filter((item: Publication) => item.status === "SENT").sort((a: Publication, b: Publication) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()));
       const activeGroups = Array.isArray(groupData) ? groupData.filter((group: Group) => group.active) : [];
       setGroups(activeGroups);
@@ -90,7 +90,7 @@ export default function ManualSendPage() {
       <div className="panel-heading" style={{marginTop:24}}><div><h3>Ofertas prontas para enviar</h3><p>{items.length} oferta(s) aguardando divulgação</p></div><MessageCircle size={19}/></div>
       <input aria-label="Buscar oferta" type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Buscar oferta pelo nome ou mensagem..." style={{width:"100%",marginBottom:14}} />
       {loading ? <div className="products-empty"><LoaderCircle className="spin" size={20}/> Carregando fila...</div> : items.length === 0 ? <div className="products-empty"><div className="products-empty-icon"><CheckCircle2 size={24}/></div><strong>Nenhuma oferta aguardando</strong><p>Prepare uma publicação com o canal WhatsApp para ela aparecer aqui.</p><Link className="primary-button" href="/publications">Preparar publicação</Link></div> : visibleItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta encontrada</strong><p>Tente buscar por outro nome ou trecho da mensagem.</p></div> : visibleItems.map(item => <article className="template-card" key={item.id}>
-        <div className="template-card-top"><strong>Oferta · {item.status === "APPROVED" ? "Aprovada" : "Rascunho"}</strong><span className="category-chip">{dateLabel(item.createdAt)}</span></div>
+        <div className="template-card-top"><strong>Oferta · {item.status === "APPROVED" ? "Aprovada" : item.status === "SCHEDULED" ? "Agendada" : "Rascunho"}</strong><span className="category-chip">{dateLabel(item.createdAt)}</span></div>
         <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
         {item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}
         <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:14}}>
