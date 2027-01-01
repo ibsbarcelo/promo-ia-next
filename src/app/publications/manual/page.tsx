@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Send, CheckCircle2, LoaderCircle, MessageCircle, Users, ExternalLink, Copy, Image as ImageIcon, RefreshCw } from "lucide-react";
 
-type Publication = { id: string; message: string; mediaUrl: string | null; channel: string; status: string; createdAt: string };
+type Publication = { id: string; message: string; mediaUrl: string | null; channel: string; status: string; createdAt: string; updatedAt?: string };
 type Group = { id: string; name: string; active: boolean };
 
 export default function ManualSendPage() {
@@ -13,6 +13,7 @@ export default function ManualSendPage() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroup, setSelectedGroup] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
@@ -27,7 +28,7 @@ export default function ManualSendPage() {
       if (!groupResponse.ok) throw new Error(groupData.error || "Não foi possível carregar os grupos.");
       const whatsappItems = Array.isArray(pubData) ? pubData.filter((item: Publication) => item.channel === "WHATSAPP") : [];
       setItems(whatsappItems.filter((item: Publication) => ["DRAFT", "APPROVED"].includes(item.status)).sort((a: Publication, b: Publication) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
-      setSentItems(whatsappItems.filter((item: Publication) => item.status === "SENT").sort((a: Publication, b: Publication) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setSentItems(whatsappItems.filter((item: Publication) => item.status === "SENT").sort((a: Publication, b: Publication) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()));
       const activeGroups = Array.isArray(groupData) ? groupData.filter((group: Group) => group.active) : [];
       setGroups(activeGroups);
       if (!selectedGroup && activeGroups.length) setSelectedGroup(activeGroups[0].id);
@@ -97,7 +98,7 @@ export default function ManualSendPage() {
         </div>
       </article>)}
       <div className="panel-heading" style={{marginTop:28}}><div><h3>Histórico de enviadas</h3><p>{sentItems.length} oferta(s) marcada(s) como enviada(s)</p></div><CheckCircle2 size={19}/></div>
-      {!loading && (sentItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta no histórico ainda</strong><p>Quando você marcar uma oferta como enviada, ela aparecerá aqui.</p></div> : sentItems.map(item => <article className="template-card" key={item.id}><div className="template-card-top"><strong>Oferta enviada</strong><span className="category-chip">{dateLabel(item.createdAt)}</span></div><p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>{item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}</article>))}
+      {!loading && (sentItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta no histórico ainda</strong><p>Quando você marcar uma oferta como enviada, ela aparecerá aqui.</p></div> : sentItems.map(item => <article className="template-card" key={item.id}><div className="template-card-top"><strong>Oferta enviada</strong><span className="category-chip">Enviada em {dateLabel(item.updatedAt || item.createdAt)}</span></div><p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>{item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}</article>))}
     </section>
   </main>;
 }
