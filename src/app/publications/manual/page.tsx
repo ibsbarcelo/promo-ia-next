@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Send, CheckCircle2, LoaderCircle, MessageCircle, Users, ExternalLink } from "lucide-react";
+
+type Publication = { id: string; message: string; mediaUrl: string | null; channel: string; status: string; createdAt: string };
+type Group = { id: string; name: string; active: boolean };
+
+export default function ManualSendPage() {
+  const [items, setItems] = useState<Publication[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [selectedGroup, setSelectedGroup] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  async function load() {
+    setLoading(true); setError("");
+    try {
+      const [pubResponse, groupResponse] = await Promise.all([fetch("/api/publications"), fetch("/api/groups")]);
+      const [pubData, groupData] = await Promise.all([pubResponse.json(), groupResponse.json()]);
+      if (!pubResponse.ok) throw new Error(pubData.error || "Não foi possível carregar a fila.");
+      if (!groupResponse.ok) throw new Error(groupData.error || "Não foi possível carregar os grupos.");
+      setItems(Array.isArray(pubData) ? pubData.filter((item: Publication) => item.channel === "WHATSAPP" && ["DRAFT", "APPROVED"].includes(item.status)) : []);
+      const activeGroups = Array.isArray(groupData) ? groupData.filter((group: Group) => group.active) : [];
+      setGroups(activeGroups);
+      if (!selectedGroup && activeGroups.length) setSelectedGroup(activeGroups[0].id);
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao carregar."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void load(); }, []);
+
+  const group = useMemo(() => groups.find(item => item.id === selectedGroup), [groups, selectedGroup]);
+
+  function openWhatsApp(item: Publication) {
+    if (!group) { setError("Cadastre ou selecione um grupo ativo antes de continuar."); return; }
+    const message = item.mediaUrl ? item.message + "\n\n" + item.mediaUrl : item.message;
+    const url = "https://wa.me/?text=" + encodeURIComponent(message);
+    window.open(url, "_blank", "noopener,noreferrer");
+    setNotice("WhatsApp aberto. Escolha o grupo indicado abaixo e toque em Enviar no próprio WhatsApp.");
+    setError("");
+  }
+
+  async function markSent(id: string) {
+    if (!confirm("Você já enviou esta oferta no grupo pelo WhatsApp?")) return;
+    setBusy(id); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/publications/" + id + "/manual-send", { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível atualizar a publicação.");
+      setItems(current => current.filter(item => item.id !== id));
+      setNotice("Oferta marcada como enviada.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao atualizar."); }
+    finally { setBusy(""); }
+  }
+
+  return <main className="products-page">
+    <header className="products-top"><Link href="/publications" className="back-link"><ArrowLeft size={17}/> Voltar às publicações</Link><span className="products-brand">Promo IA</span></header>
+    <section className="products-content">
+      <div className="products-title-row"><div><div className="products-eyebrow">WHATSAPP</div><h1>Central de envios manuais</h1><p>Organize suas ofertas e envie pessoalmente para cada grupo.</p></div></div>
+      <section className="panel template-form">
+        <div className="panel-heading"><div><h3>Grupo de destino</h3><p>Selecione para qual grupo você vai enviar esta oferta.</p></div><Users size={19}/></div>
+        {groups.length ? <select value={selectedGroup} onChange={event => setSelectedGroup(event.target.value)}><option value="">Selecione um grupo</option>{groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select> : <p className="auth-hint">Nenhum grupo ativo cadastrado. Cadastre seus grupos em Meus grupos.</p>}
+        {group && <p className="auth-hint">Destino selecionado: <strong>{group.name}</strong>. Ao abrir o WhatsApp, confira o nome do grupo antes de enviar.</p>}
+        <p className="auth-hint">Por segurança, o WhatsApp abre com a mensagem preenchida, mas você escolhe o grupo no aplicativo e confirma o envio. O Promo IA não envia nada sozinho.</p>
+      </section>
+      {notice && <div className="products-success"><CheckCircle2 size={18}/> {notice}</div>}
+      {error && <div className="products-error">{error}</div>}
+      <div className="panel-heading" style={{marginTop:24}}><div><h3>Ofertas prontas para enviar</h3><p>{items.length} oferta(s) aguardando divulgação</p></div><MessageCircle size={19}/></div>
+      {loading ? <div className="products-empty"><LoaderCircle className="spin" size={20}/> Carregando fila...</div> : items.length === 0 ? <div className="products-empty"><div className="products-empty-icon"><CheckCircle2 size={24}/></div><strong>Nenhuma oferta aguardando</strong><p>Prepare uma publicação com o canal WhatsApp para ela aparecer aqui.</p><Link className="primary-button" href="/publications">Preparar publicação</Link></div> : items.map(item => <article className="template-card" key={item.id}>
+        <div className="template-card-top"><strong>Oferta · {item.status === "APPROVED" ? "Aprovada" : "Rascunho"}</strong><span className="category-chip">WhatsApp</span></div>
+        <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
+        {item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}
+        <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:14}}>
+          <button className="primary-button" type="button" disabled={!group || !!busy} onClick={() => openWhatsApp(item)}><Send size={16}/> Abrir WhatsApp</button>
+          <button className="secondary-button" type="button" disabled={!!busy} onClick={() => void markSent(item.id)}>{busy === item.id ? <LoaderCircle className="spin" size={16}/> : <CheckCircle2 size={16}/>} Marcar como enviada</button>
+        </div>
+      </article>)}
+    </section>
+  </main>;
+}
