@@ -31,7 +31,7 @@ export default function ManualSendPage() {
       setSentItems(whatsappItems.filter((item: Publication) => item.status === "SENT").sort((a: Publication, b: Publication) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()));
       const activeGroups = Array.isArray(groupData) ? groupData.filter((group: Group) => group.active) : [];
       setGroups(activeGroups);
-      if (!selectedGroup && activeGroups.length) setSelectedGroup(activeGroups[0].id);
+      setSelectedGroup(current => activeGroups.some((item: Group) => item.id === current) ? current : activeGroups[0]?.id || "");
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao carregar."); }
     finally { setLoading(false); }
   }
