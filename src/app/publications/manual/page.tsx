@@ -9,6 +9,7 @@ type Group = { id: string; name: string; active: boolean };
 
 export default function ManualSendPage() {
   const [items, setItems] = useState<Publication[]>([]);
+  const [sentItems, setSentItems] = useState<Publication[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroup, setSelectedGroup] = useState("");
   const [loading, setLoading] = useState(true);
@@ -23,7 +24,9 @@ export default function ManualSendPage() {
       const [pubData, groupData] = await Promise.all([pubResponse.json(), groupResponse.json()]);
       if (!pubResponse.ok) throw new Error(pubData.error || "Não foi possível carregar a fila.");
       if (!groupResponse.ok) throw new Error(groupData.error || "Não foi possível carregar os grupos.");
-      setItems(Array.isArray(pubData) ? pubData.filter((item: Publication) => item.channel === "WHATSAPP" && ["DRAFT", "APPROVED"].includes(item.status)) : []);
+      const whatsappItems = Array.isArray(pubData) ? pubData.filter((item: Publication) => item.channel === "WHATSAPP") : [];
+      setItems(whatsappItems.filter((item: Publication) => ["DRAFT", "APPROVED"].includes(item.status)).sort((a: Publication, b: Publication) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setSentItems(whatsappItems.filter((item: Publication) => item.status === "SENT").sort((a: Publication, b: Publication) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
       const activeGroups = Array.isArray(groupData) ? groupData.filter((group: Group) => group.active) : [];
       setGroups(activeGroups);
       if (!selectedGroup && activeGroups.length) setSelectedGroup(activeGroups[0].id);
@@ -51,6 +54,7 @@ export default function ManualSendPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Não foi possível atualizar a publicação.");
       setItems(current => current.filter(item => item.id !== id));
+      setSentItems(current => [data, ...current]);
       setNotice("Oferta marcada como enviada.");
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao atualizar."); }
     finally { setBusy(""); }
@@ -78,6 +82,8 @@ export default function ManualSendPage() {
           <button className="secondary-button" type="button" disabled={!!busy} onClick={() => void markSent(item.id)}>{busy === item.id ? <LoaderCircle className="spin" size={16}/> : <CheckCircle2 size={16}/>} Marcar como enviada</button>
         </div>
       </article>)}
+      <div className="panel-heading" style={{marginTop:28}}><div><h3>Histórico de enviadas</h3><p>{sentItems.length} oferta(s) marcada(s) como enviada(s)</p></div><CheckCircle2 size={19}/></div>
+      {!loading && (sentItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta no histórico ainda</strong><p>Quando você marcar uma oferta como enviada, ela aparecerá aqui.</p></div> : sentItems.map(item => <article className="template-card" key={item.id}><div className="template-card-top"><strong>Oferta enviada</strong><span className="category-chip">WhatsApp</span></div><p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>{item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}</article>))}
     </section>
   </main>;
 }
