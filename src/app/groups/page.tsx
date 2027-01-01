@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Users, Plus, Trash2, LoaderCircle, ExternalLink } from "lucide-react";
+import { ArrowLeft, Users, Plus, Trash2, LoaderCircle, ExternalLink, PauseCircle, PlayCircle } from "lucide-react";
 
 type Group = { id: string; name: string; inviteUrl: string | null; notes: string | null; active: boolean };
 
@@ -52,6 +52,18 @@ export default function GroupsPage() {
     }
   }
 
+  async function toggleActive(group: Group) {
+    setError("");
+    try {
+      const response = await fetch("/api/groups/" + group.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: !group.active }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível atualizar o grupo.");
+      setItems(current => current.map(item => item.id === group.id ? data : item));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao atualizar grupo.");
+    }
+  }
+
   async function remove(id: string) {
     if (!confirm("Excluir este grupo da sua lista?")) return;
     const response = await fetch("/api/groups/" + id, { method: "DELETE" });
@@ -91,6 +103,7 @@ export default function GroupsPage() {
                   <strong>{group.name}</strong>
                   <div>
                     {group.inviteUrl && <a className="delete-product" title="Abrir convite" href={group.inviteUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/></a>}
+                    <button className="delete-product" title={group.active ? "Pausar grupo" : "Ativar grupo"} onClick={() => void toggleActive(group)}>{group.active ? <PauseCircle size={15}/> : <PlayCircle size={15}/>}</button>
                     <button className="delete-product" title="Excluir grupo" onClick={() => void remove(group.id)}><Trash2 size={15}/></button>
                   </div>
                 </div>
