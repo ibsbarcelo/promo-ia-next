@@ -10,6 +10,7 @@ type Group = { id: string; name: string; active: boolean };
 export default function ManualSendPage() {
   const [items, setItems] = useState<Publication[]>([]);
   const [sentItems, setSentItems] = useState<Publication[]>([]);
+  const [scheduledItems, setScheduledItems] = useState<Publication[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroup, setSelectedGroup] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -29,6 +30,7 @@ export default function ManualSendPage() {
       if (!groupResponse.ok) throw new Error(groupData.error || "Não foi possível carregar os grupos.");
       const whatsappItems = Array.isArray(pubData) ? pubData.filter((item: Publication) => item.channel === "WHATSAPP") : [];
       setItems(whatsappItems.filter((item: Publication) => ["DRAFT", "APPROVED"].includes(item.status) || (item.status === "SCHEDULED" && !!item.scheduledAt && new Date(item.scheduledAt).getTime() <= Date.now())).sort((a: Publication, b: Publication) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setScheduledItems(whatsappItems.filter((item: Publication) => item.status === "SCHEDULED" && !!item.scheduledAt && new Date(item.scheduledAt).getTime() > Date.now()).sort((a: Publication, b: Publication) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime()));
       setSentItems(whatsappItems.filter((item: Publication) => item.status === "SENT").sort((a: Publication, b: Publication) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()));
       const activeGroups = Array.isArray(groupData) ? groupData.filter((group: Group) => group.active) : [];
       setGroups(activeGroups);
@@ -101,6 +103,8 @@ export default function ManualSendPage() {
           <button className="secondary-button" type="button" disabled={!!busy} onClick={() => void markSent(item.id)}>{busy === item.id ? <LoaderCircle className="spin" size={16}/> : <CheckCircle2 size={16}/>} Marcar como enviada</button>
         </div>
       </article>)}
+      <div className="panel-heading" style={{marginTop:28}}><div><h3>Próximas ofertas programadas</h3><p>{scheduledItems.length} oferta(s) aguardando o horário programado</p></div></div>
+      {loading ? null : scheduledItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta futura programada</strong><p>As publicações agendadas aparecerão aqui até chegar o horário de envio manual.</p></div> : scheduledItems.filter(item => item.message.toLocaleLowerCase().includes(searchTerm.trim().toLocaleLowerCase())).map(item => <article className="template-card" key={item.id}><div className="template-card-top"><strong>Oferta programada</strong><span className="category-chip">Programada para {dateLabel(item.scheduledAt!)}</span></div><p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>{item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}<p className="auth-hint">Quando chegar o horário, ela passará para a fila de ofertas prontas. O envio continuará sendo manual.</p></article>)}
       <div className="panel-heading" style={{marginTop:28,display:"flex",alignItems:"center",justifyContent:"space-between"}}><div><h3>Histórico de enviadas</h3><p>{sentItems.length} oferta(s) marcada(s) como enviada(s)</p></div><button className="secondary-button" type="button" onClick={() => setShowHistory(value => !value)}>{showHistory ? "Ocultar histórico" : "Ver histórico"}</button></div>
       {showHistory && !loading && (sentItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta no histórico ainda</strong><p>Quando você marcar uma oferta como enviada, ela aparecerá aqui.</p></div> : sentItems.map(item => <article className="template-card" key={item.id}><div className="template-card-top"><strong>Oferta enviada</strong><span className="category-chip">Enviada em {dateLabel(item.updatedAt || item.createdAt)}</span></div><p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>{item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}</article>))}
     </section>
