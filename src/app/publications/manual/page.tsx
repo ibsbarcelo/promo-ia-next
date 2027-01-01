@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Send, CheckCircle2, LoaderCircle, MessageCircle, Users, ExternalLink } from "lucide-react";
+import { ArrowLeft, Send, CheckCircle2, LoaderCircle, MessageCircle, Users, ExternalLink, Copy, Image as ImageIcon } from "lucide-react";
 
 type Publication = { id: string; message: string; mediaUrl: string | null; channel: string; status: string; createdAt: string };
 type Group = { id: string; name: string; active: boolean };
@@ -74,7 +74,7 @@ export default function ManualSendPage() {
         <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
         {item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}
         <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:14}}>
-          <button className="primary-button" type="button" disabled={!group || !!busy} onClick={() => openWhatsApp(item)}><Send size={16}/> Abrir WhatsApp</button>
+          <button className="primary-button" type="button" disabled={!group || !!busy} onClick={() => openWhatsApp(item)}><Send size={16}/> Abrir WhatsApp</button>\n          <button className="secondary-button" type="button" onClick={() => void navigator.clipboard.writeText(item.message)}><Copy size={16}/> Copiar mensagem</button>\n          {item.mediaUrl && <button className="secondary-button" type="button" onClick={() => window.open(item.mediaUrl!, "_blank", "noopener,noreferrer")}><ImageIcon size={16}/> Abrir imagem</button>}
           <button className="secondary-button" type="button" disabled={!!busy} onClick={() => void markSent(item.id)}>{busy === item.id ? <LoaderCircle className="spin" size={16}/> : <CheckCircle2 size={16}/>} Marcar como enviada</button>
         </div>
       </article>)}
