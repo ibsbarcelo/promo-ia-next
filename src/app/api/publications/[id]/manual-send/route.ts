@@ -13,7 +13,8 @@ export async function POST(_request: Request, context: Context) {
     const publication = await prisma.publication.findFirst({ where: { id, userId: user.id } });
     if (!publication) return NextResponse.json({ error: "Publicação não encontrada." }, { status: 404 });
     if (publication.channel !== "WHATSAPP") return NextResponse.json({ error: "Esta ação é exclusiva para publicações do WhatsApp." }, { status: 400 });
-    if (!["DRAFT", "APPROVED"].includes(publication.status)) return NextResponse.json({ error: "Esta publicação não está aguardando envio manual." }, { status: 409 });
+    if (!["DRAFT", "APPROVED", "SCHEDULED"].includes(publication.status)) return NextResponse.json({ error: "Esta publicação não está aguardando envio manual." }, { status: 409 });
+    if (publication.status === "SCHEDULED" && (!publication.scheduledAt || publication.scheduledAt.getTime() > Date.now())) return NextResponse.json({ error: "Esta oferta ainda não chegou ao horário programado." }, { status: 409 });
     const updated = await prisma.publication.update({ where: { id: publication.id }, data: { status: "SENT", scheduledAt: null } });
     return NextResponse.json({ success: true, publication: updated });
   } catch {
