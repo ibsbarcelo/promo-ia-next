@@ -36,7 +36,7 @@ export default function ManualSendPage() {
 
   function openWhatsApp(item: Publication) {
     if (!group) { setError("Cadastre ou selecione um grupo ativo antes de continuar."); return; }
-    const message = item.mediaUrl ? item.message + "\n\n" + item.mediaUrl : item.message;
+    const message = item.message;
     const url = "https://wa.me/?text=" + encodeURIComponent(message);
     window.open(url, "_blank", "noopener,noreferrer");
     setNotice("WhatsApp aberto. Escolha o grupo indicado abaixo e toque em Enviar no próprio WhatsApp.");
