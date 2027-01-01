@@ -13,6 +13,7 @@ export default function ManualSendPage() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroup, setSelectedGroup] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -38,7 +39,7 @@ export default function ManualSendPage() {
   useEffect(() => { void load(); }, []);
 
   const group = useMemo(() => groups.find(item => item.id === selectedGroup), [groups, selectedGroup]);
-  const visibleItems = useMemo(() => items.filter(item => item.message.toLocaleLowerCase().includes(searchTerm.trim().toLocaleLowerCase())), [items, searchTerm]);
+  const visibleItems = useMemo(() => items.filter(item => (statusFilter === "ALL" || item.status === statusFilter) && item.message.toLocaleLowerCase().includes(searchTerm.trim().toLocaleLowerCase())), [items, searchTerm, statusFilter]);
   function dateLabel(value: string) { return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
 
   async function copyMessage(message: string) {
@@ -87,7 +88,8 @@ export default function ManualSendPage() {
       {notice && <div className="products-success"><CheckCircle2 size={18}/> {notice}</div>}
       {error && <div className="products-error">{error}</div>}
       <div className="panel-heading" style={{marginTop:24}}><div><h3>Ofertas prontas para enviar</h3><p>{items.length} oferta(s) aguardando divulgação</p></div><MessageCircle size={19}/></div>
-      <input aria-label="Buscar oferta" type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Buscar oferta pelo nome ou mensagem..." style={{width:"100%",marginBottom:14}} />
+      <input aria-label="Buscar oferta" type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Buscar oferta pelo nome ou mensagem..." style={{width:"100%",marginBottom:10}} />
+      <select aria-label="Filtrar ofertas por situação" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} style={{width:"100%",marginBottom:14}}><option value="ALL">Todas as ofertas</option><option value="DRAFT">Somente rascunhos</option><option value="APPROVED">Somente aprovadas</option><option value="SCHEDULED">Somente agendadas prontas</option></select>
       {loading ? <div className="products-empty"><LoaderCircle className="spin" size={20}/> Carregando fila...</div> : items.length === 0 ? <div className="products-empty"><div className="products-empty-icon"><CheckCircle2 size={24}/></div><strong>Nenhuma oferta aguardando</strong><p>Prepare uma publicação com o canal WhatsApp para ela aparecer aqui.</p><Link className="primary-button" href="/publications">Preparar publicação</Link></div> : visibleItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta encontrada</strong><p>Tente buscar por outro nome ou trecho da mensagem.</p></div> : visibleItems.map(item => <article className="template-card" key={item.id}>
         <div className="template-card-top"><strong>Oferta · {item.status === "APPROVED" ? "Aprovada" : item.status === "SCHEDULED" ? "Agendada" : "Rascunho"}</strong><span className="category-chip">{item.status === "SCHEDULED" && item.scheduledAt ? "Programada para " + dateLabel(item.scheduledAt) : "Criada em " + dateLabel(item.createdAt)}</span></div>
         <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
