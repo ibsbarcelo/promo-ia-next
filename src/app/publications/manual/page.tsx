@@ -12,6 +12,7 @@ export default function ManualSendPage() {
   const [sentItems, setSentItems] = useState<Publication[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [selectedGroup, setSelectedGroup] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
@@ -36,6 +37,7 @@ export default function ManualSendPage() {
   useEffect(() => { void load(); }, []);
 
   const group = useMemo(() => groups.find(item => item.id === selectedGroup), [groups, selectedGroup]);
+  const visibleItems = useMemo(() => items.filter(item => item.message.toLocaleLowerCase().includes(searchTerm.trim().toLocaleLowerCase())), [items, searchTerm]);
   function dateLabel(value: string) { return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
 
   async function copyMessage(message: string) {
@@ -76,15 +78,16 @@ export default function ManualSendPage() {
     <section className="products-content">
       <div className="products-title-row"><div><div className="products-eyebrow">WHATSAPP</div><h1>Central de envios manuais</h1><p>Organize suas ofertas e envie pessoalmente para cada grupo.</p></div><button className="secondary-button" type="button" disabled={loading} onClick={() => void load()}><RefreshCw size={16}/> Atualizar fila</button></div>
       <section className="panel template-form">
-        <div className="panel-heading"><div><h3>Grupo de destino</h3><p>Selecione para qual grupo você vai enviar esta oferta.</p></div><Users size={19}/></div>
+        <div className="panel-heading"><div><h3>Grupo de destino</h3><p>Use como referência para conferir o grupo no WhatsApp antes de enviar.</p></div><Users size={19}/></div>
         {groups.length ? <select value={selectedGroup} onChange={event => setSelectedGroup(event.target.value)}><option value="">Selecione um grupo</option>{groups.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select> : <p className="auth-hint">Nenhum grupo ativo cadastrado. Cadastre seus grupos em Meus grupos.</p>}
-        {group && <p className="auth-hint">Destino selecionado: <strong>{group.name}</strong>. Ao abrir o WhatsApp, confira o nome do grupo antes de enviar.</p>}
+        {group && <p className="auth-hint">Grupo de referência: <strong>{group.name}</strong>. O WhatsApp não seleciona o grupo automaticamente; confira e escolha esse grupo antes de enviar.</p>}
         <p className="auth-hint">Por segurança, o WhatsApp abre com a mensagem preenchida, mas você escolhe o grupo no aplicativo e confirma o envio. O Promo IA não envia nada sozinho.</p>
       </section>
       {notice && <div className="products-success"><CheckCircle2 size={18}/> {notice}</div>}
       {error && <div className="products-error">{error}</div>}
       <div className="panel-heading" style={{marginTop:24}}><div><h3>Ofertas prontas para enviar</h3><p>{items.length} oferta(s) aguardando divulgação</p></div><MessageCircle size={19}/></div>
-      {loading ? <div className="products-empty"><LoaderCircle className="spin" size={20}/> Carregando fila...</div> : items.length === 0 ? <div className="products-empty"><div className="products-empty-icon"><CheckCircle2 size={24}/></div><strong>Nenhuma oferta aguardando</strong><p>Prepare uma publicação com o canal WhatsApp para ela aparecer aqui.</p><Link className="primary-button" href="/publications">Preparar publicação</Link></div> : items.map(item => <article className="template-card" key={item.id}>
+      <input aria-label="Buscar oferta" type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Buscar oferta pelo nome ou mensagem..." style={{width:"100%",marginBottom:14}} />
+      {loading ? <div className="products-empty"><LoaderCircle className="spin" size={20}/> Carregando fila...</div> : items.length === 0 ? <div className="products-empty"><div className="products-empty-icon"><CheckCircle2 size={24}/></div><strong>Nenhuma oferta aguardando</strong><p>Prepare uma publicação com o canal WhatsApp para ela aparecer aqui.</p><Link className="primary-button" href="/publications">Preparar publicação</Link></div> : visibleItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta encontrada</strong><p>Tente buscar por outro nome ou trecho da mensagem.</p></div> : visibleItems.map(item => <article className="template-card" key={item.id}>
         <div className="template-card-top"><strong>Oferta · {item.status === "APPROVED" ? "Aprovada" : "Rascunho"}</strong><span className="category-chip">{dateLabel(item.createdAt)}</span></div>
         <p style={{whiteSpace:"pre-wrap"}}>{item.message}</p>
         {item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}
