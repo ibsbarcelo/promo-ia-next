@@ -15,6 +15,8 @@ export default function GroupsPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingGroupId, setUpdatingGroupId] = useState("");
+  const [deletingGroupId, setDeletingGroupId] = useState("");
   const [error, setError] = useState("");
 
   async function load() {
@@ -63,6 +65,8 @@ export default function GroupsPage() {
   }
 
   async function toggleActive(group: Group) {
+    if (updatingGroupId || deletingGroupId) return;
+    setUpdatingGroupId(group.id);
     setError("");
     try {
       const response = await fetch("/api/groups/" + group.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: !group.active }) });
@@ -71,14 +75,25 @@ export default function GroupsPage() {
       setItems(current => current.map(item => item.id === group.id ? data : item));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao atualizar grupo.");
+    } finally {
+      setUpdatingGroupId("");
     }
   }
 
   async function remove(id: string) {
+    if (updatingGroupId || deletingGroupId) return;
     if (!confirm("Excluir este grupo da sua lista?")) return;
-    const response = await fetch("/api/groups/" + id, { method: "DELETE" });
-    if (response.ok) setItems(current => current.filter(item => item.id !== id));
-    else setError("Não foi possível excluir o grupo.");
+    setDeletingGroupId(id);
+    setError("");
+    try {
+      const response = await fetch("/api/groups/" + id, { method: "DELETE" });
+      if (!response.ok) throw new Error("Não foi possível excluir o grupo.");
+      setItems(current => current.filter(item => item.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao excluir grupo.");
+    } finally {
+      setDeletingGroupId("");
+    }
   }
 
   return (
@@ -114,8 +129,8 @@ export default function GroupsPage() {
                   <strong>{group.name}</strong>
                   <div>
                     {group.inviteUrl && <a className="delete-product" title="Abrir convite" href={group.inviteUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/></a>}
-                    <button className="delete-product" title={group.active ? "Pausar grupo" : "Ativar grupo"} onClick={() => void toggleActive(group)}>{group.active ? <PauseCircle size={15}/> : <PlayCircle size={15}/>}</button>
-                    <button className="delete-product" title="Excluir grupo" onClick={() => void remove(group.id)}><Trash2 size={15}/></button>
+                    <button className="delete-product" type="button" disabled={!!updatingGroupId || !!deletingGroupId} title={updatingGroupId === group.id ? "Atualizando..." : group.active ? "Pausar grupo" : "Ativar grupo"} onClick={() => void toggleActive(group)}>{updatingGroupId === group.id ? <LoaderCircle className="spin" size={15}/> : group.active ? <PauseCircle size={15}/> : <PlayCircle size={15}/>}</button>
+                    <button className="delete-product" type="button" disabled={!!updatingGroupId || !!deletingGroupId} title={deletingGroupId === group.id ? "Excluindo..." : "Excluir grupo"} onClick={() => void remove(group.id)}>{deletingGroupId === group.id ? <LoaderCircle className="spin" size={15}/> : <Trash2 size={15}/>}</button>
                   </div>
                 </div>
                 {group.notes && <p>{group.notes}</p>}
