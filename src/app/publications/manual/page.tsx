@@ -87,7 +87,7 @@ export default function ManualSendPage() {
       </section>
       {notice && <div className="products-success"><CheckCircle2 size={18}/> {notice}</div>}
       {error && <div className="products-error">{error}</div>}
-      <div className="panel-heading" style={{marginTop:24}}><div><h3>Ofertas prontas para enviar</h3><p>{items.length} oferta(s) aguardando divulgação</p></div><MessageCircle size={19}/></div>
+      <div className="panel-heading" style={{marginTop:24}}><div><h3>Ofertas prontas para enviar</h3><p>{visibleItems.length} exibida(s) de {items.length} oferta(s) aguardando divulgação</p></div><MessageCircle size={19}/></div>
       <input aria-label="Buscar oferta" type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Buscar oferta pelo nome ou mensagem..." style={{width:"100%",marginBottom:10}} />
       <select aria-label="Filtrar ofertas por situação" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} style={{width:"100%",marginBottom:14}}><option value="ALL">Todas as ofertas</option><option value="DRAFT">Somente rascunhos</option><option value="APPROVED">Somente aprovadas</option><option value="SCHEDULED">Somente agendadas prontas</option></select>
       {loading ? <div className="products-empty"><LoaderCircle className="spin" size={20}/> Carregando fila...</div> : items.length === 0 ? <div className="products-empty"><div className="products-empty-icon"><CheckCircle2 size={24}/></div><strong>Nenhuma oferta aguardando</strong><p>Prepare uma publicação com o canal WhatsApp para ela aparecer aqui.</p><Link className="primary-button" href="/publications">Preparar publicação</Link></div> : visibleItems.length === 0 ? <div className="products-empty"><strong>Nenhuma oferta encontrada</strong><p>Tente buscar por outro nome ou trecho da mensagem.</p></div> : visibleItems.map(item => <article className="template-card" key={item.id}>
@@ -96,8 +96,8 @@ export default function ManualSendPage() {
         {item.mediaUrl && <p><a href={item.mediaUrl} target="_blank" rel="noreferrer">Abrir imagem da oferta <ExternalLink size={13}/></a></p>}
         <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:14}}>
           <button className="primary-button" type="button" disabled={!group || !!busy} onClick={() => openWhatsApp(item)}><Send size={16}/> Abrir WhatsApp</button>
-          <button className="secondary-button" type="button" onClick={() => void copyMessage(item.message)}><Copy size={16}/> Copiar mensagem</button>
-          {item.mediaUrl && <button className="secondary-button" type="button" onClick={() => window.open(item.mediaUrl!, "_blank", "noopener,noreferrer")}><ImageIcon size={16}/> Abrir imagem</button>}
+          <button className="secondary-button" type="button" disabled={!!busy} onClick={() => void copyMessage(item.message)}><Copy size={16}/> Copiar mensagem</button>
+          {item.mediaUrl && <button className="secondary-button" type="button" disabled={!!busy} onClick={() => window.open(item.mediaUrl!, "_blank", "noopener,noreferrer")}><ImageIcon size={16}/> Abrir imagem</button>}
           <button className="secondary-button" type="button" disabled={!!busy} onClick={() => void markSent(item.id)}>{busy === item.id ? <LoaderCircle className="spin" size={16}/> : <CheckCircle2 size={16}/>} Marcar como enviada</button>
         </div>
       </article>)}
