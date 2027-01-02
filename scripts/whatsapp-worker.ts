@@ -17,6 +17,7 @@ if (!process.env.WHATSAPP_SESSION_ENCRYPTION_KEY) {
 let stopping = false;
 let activeSocket: ReturnType<typeof makeWASocket> | null = null;
 let resolveActiveShutdown: (() => void) | null = null;
+let deliveryLoopBusy = false;
 
 async function syncGroups(socket: ReturnType<typeof makeWASocket>, connectionId: string) {
   try {
@@ -43,6 +44,73 @@ async function syncGroups(socket: ReturnType<typeof makeWASocket>, connectionId:
       where: { id: connectionId },
       data: { groupSyncError: "Não foi possível sincronizar os grupos. Tente novamente." },
     }).catch(() => undefined);
+  }
+}
+
+ 
+function recifeClock(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Recife", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+  return { weekday, time: `${get("hour")}:${get("minute")}` };
+}
+
+async function processDeliveries(socket: ReturnType<typeof makeWASocket>) {
+  if (deliveryLoopBusy || !socket.user || stopping) return;
+  deliveryLoopBusy = true;
+  try {
+    const settings = await prisma.automationSettings.findUnique({
+      where: { userId },
+      include: { targets: { select: { groupId: true } } },
+    });
+    if (!settings?.enabled || settings.targets.length === 0) return;
+    const now = new Date();
+    const clock = recifeClock(now);
+    if (!settings.daysOfWeek.includes(clock.weekday) || clock.time < settings.startTime || clock.time > settings.endTime) return;
+
+    const dayStart = new Date(now);
+    const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Recife", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+    const [year, month, day] = localDate.split("-").map(Number);
+    const midnightUtc = Date.UTC(year, month - 1, day, 3, 0, 0);
+    dayStart.setTime(midnightUtc);
+    const sentToday = await prisma.automationDelivery.count({
+      where: { userId, status: "SENT", sentAt: { gte: dayStart } },
+    });
+    if (sentToday >= settings.dailyMessageLimit) return;
+
+    const delivery = await prisma.automationDelivery.findFirst({
+      where: {
+        userId,
+        status: "PENDING",
+        scheduledAt: { lte: now },
+        group: { active: true, whatsappJid: { not: null }, id: { in: settings.targets.map((target) => target.groupId) } },
+        publication: { status: { in: ["APPROVED", "SCHEDULED"] }, channel: "WHATSAPP" },
+      },
+      orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }],
+      include: { publication: { select: { message: true } }, group: { select: { whatsappJid: true } } },
+    });
+    if (!delivery?.group.whatsappJid) return;
+    const claimed = await prisma.automationDelivery.updateMany({
+      where: { id: delivery.id, status: "PENDING" },
+      data: { status: "SENDING", attempts: { increment: 1 }, lastAttemptAt: now, errorMessage: null },
+    });
+    if (claimed.count !== 1) return;
+    try {
+      await socket.sendMessage(delivery.group.whatsappJid, { text: delivery.publication.message });
+      await prisma.automationDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "SENT", sentAt: new Date(), errorMessage: null },
+      });
+      console.log("[WhatsApp] entrega enviada para grupo autorizado:", delivery.group.whatsappJid);
+    } catch (error) {
+      console.error("[WhatsApp] falha no envio da entrega:", error);
+      await prisma.automationDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "FAILED", errorMessage: "O WhatsApp não confirmou o envio. Revise a conexão antes de tentar novamente." },
+      });
+    }
+  } finally {
+    deliveryLoopBusy = false;
   }
 }
 
@@ -90,6 +158,7 @@ async function runConnection(): Promise<boolean> {
           data: { pairingCodeEncrypted: encryptWhatsAppSecret(code), lastError: null },
         });
       }
+      if (socket.user) await processDeliveries(socket);
       if (pending?.groupSyncRequestedAt && pending.groupSyncRequestedAt.getTime() !== lastGroupSyncRequest
         && (!pending.groupSyncCompletedAt || pending.groupSyncCompletedAt < pending.groupSyncRequestedAt)
         && socket.user) {
