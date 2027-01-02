@@ -144,6 +144,7 @@ model AutomationGroupTarget {
 
 enum DeliveryStatus {
   PENDING
+  SENDING
   SENT
   FAILED
 }
@@ -154,6 +155,7 @@ model AutomationDelivery {
   publicationId String
   groupId       String
   status        DeliveryStatus @default(PENDING)
+  scheduledAt   DateTime       @default(now())
   attempts      Int            @default(0)
   sentAt        DateTime?
   lastAttemptAt DateTime?
