@@ -43,23 +43,16 @@ async function run(userId: string, phone: string | null) {
   runtime.stopping = false;
   runtime.pairingPhone = phone;
   try {
-    const { default: makeWASocket, DisconnectReason, fetchLatestWaWebVersion } = await import("@whiskeysockets/baileys");
+    console.info("[WhatsApp] Inicializando biblioteca de conexão.");
+    const { default: makeWASocket, DisconnectReason } = await import("@whiskeysockets/baileys");
     const connection = await prisma.whatsAppConnection.upsert({
       where: { userId }, create: { userId, status: "CONNECTING" },
       update: { status: "CONNECTING", lastError: null },
       select: { id: true },
     });
     const { state, saveCreds } = await usePostgresAuthState(userId);
-    let version: [number, number, number] | undefined;
-    try {
-      const latest = await fetchLatestWaWebVersion({});
-      if (latest.isLatest) version = latest.version;
-    } catch (error) {
-      console.warn("[WhatsApp] Não foi possível consultar a versão atual; usando versão da biblioteca.", error);
-    }
     const socket = makeWASocket({
       auth: state,
-      ...(version ? { version } : {}),
       logger,
       printQRInTerminal: false,
       markOnlineOnConnect: false,
@@ -68,10 +61,13 @@ async function run(userId: string, phone: string | null) {
     });
     runtime.socket = socket;
     runtime.starting = false;
+    console.info("[WhatsApp] Socket criado; aguardando atualização de conexão.");
     socket.ev.on("creds.update", () => { void saveCreds().catch(async () => {
       await prisma.whatsAppConnection.update({ where: { id: connection.id }, data: { status: "ERROR", lastError: "Não foi possível salvar a sessão com segurança." } }).catch(() => undefined);
     }); });
     socket.ev.on("connection.update", update => {
+      if (update.qr) console.info("[WhatsApp] Evento de QR Code recebido.");
+      if (update.connection) console.info("[WhatsApp] Estado de conexão:", update.connection);
       if (update.qr && !runtime.pairingPhone) {
         void prisma.whatsAppConnection.update({ where: { id: connection.id }, data: { status: "QR_PENDING", encryptedQr: encryptWhatsAppSecret(update.qr), pairingCodeEncrypted: null, lastError: null } }).catch(() => undefined);
       }
@@ -123,6 +119,7 @@ async function run(userId: string, phone: string | null) {
   } catch (error) {
     runtime.starting = false;
     runtime.socket = null;
+    console.error("[WhatsApp] Falha ao iniciar runtime:", error instanceof Error ? error.message : "erro desconhecido");
     await prisma.whatsAppConnection.update({ where: { userId }, data: { status: "ERROR", lastError: "Não foi possível iniciar o serviço de conexão do WhatsApp." } }).catch(() => undefined);
     throw error;
   }
