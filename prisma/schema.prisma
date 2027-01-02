@@ -96,18 +96,21 @@ enum PublicationStatus {
 }
 
 model WhatsAppGroup {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  inviteUrl String?
-  notes     String?
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  targets AutomationGroupTarget[]
-  deliveries AutomationDelivery[]
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  inviteUrl   String?
+  notes       String?
+  active      Boolean  @default(true)
+  whatsappJid String?
+  source      String   @default("MANUAL")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  targets     AutomationGroupTarget[]
+  deliveries  AutomationDelivery[]
 
+  @@unique([userId, whatsappJid])
   @@index([userId, active, createdAt])
 }
 
@@ -138,7 +141,6 @@ model AutomationGroupTarget {
   @@unique([settingsId, groupId])
   @@index([groupId])
 }
-
 
 enum DeliveryStatus {
   PENDING
@@ -178,7 +180,6 @@ model InstagramConnection {
   updatedAt DateTime @updatedAt
 }
 
-
 enum WhatsAppConnectionStatus {
   DISCONNECTED
   CONNECTING
@@ -200,6 +201,9 @@ model WhatsAppConnection {
   encryptedQr           String?                    @db.Text
   pairingPhoneRequested String?
   pairingCodeEncrypted  String?                    @db.Text
+  groupSyncRequestedAt  DateTime?
+  groupSyncCompletedAt  DateTime?
+  groupSyncError        String?
   lastConnectedAt       DateTime?
   lastError             String?
   createdAt             DateTime                   @default(now())
