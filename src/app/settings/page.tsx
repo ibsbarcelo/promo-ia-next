@@ -112,12 +112,20 @@ export default function SettingsPage() {
    <section className="product-form" style={{marginTop:20}}>
     <h2><MessageCircle size={22}/> WhatsApp</h2>
     {loading?<p><LoaderCircle/> Verificando conexão...</p>:whatsApp.connected?<p><CheckCircle2 color="green"/> WhatsApp conectado {whatsApp.connection?.phoneNumber ? "("+whatsApp.connection.phoneNumber+")" : ""}</p>:<p><AlertCircle/> Status: {whatsApp.status}{whatsApp.message ? " — "+whatsApp.message : ""}</p>}
-    <p>Conecte pelo QR Code ou pelo código de vinculação. Mantenha esta página aberta durante a conexão.</p>
-    {qrImage&&<div style={{margin:"16px 0",textAlign:"center"}}><img src={qrImage} alt="QR Code para conectar o WhatsApp" width="240" height="240"/><p>Abra o WhatsApp no celular e acesse Dispositivos conectados para ler o código.</p></div>}
-    <button className="secondary-button" type="button" onClick={requestQr} disabled={waBusy||whatsApp.connected}>{waBusy?"Iniciando conexão...":"Conectar por QR Code"}</button>
-    <label htmlFor="wa-phone">Ou telefone com código do país</label>
-    <input id="wa-phone" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+5511999999999"/>
-    <button className="primary-button" type="button" onClick={requestPairing} disabled={waBusy||whatsApp.connected}>{waBusy?"Aguardando código...":"Gerar código de vinculação"}</button>
+    <p>Escolha uma das opções abaixo. Use somente o segundo número reservado para os testes.</p>
+    <div style={{border:"1px solid #eadde5",borderRadius:12,padding:16,marginTop:14}}>
+     <h3>Opção 1 — Conectar por QR Code</h3>
+     <p>Não precisa informar telefone. Clique para solicitar o QR Code e leia com o WhatsApp do segundo celular.</p>
+     <button className="secondary-button" type="button" onClick={requestQr} disabled={waBusy||whatsApp.connected}>{waBusy?"Aguardando resposta do serviço...":"Gerar QR Code"}</button>
+     {qrImage&&<div style={{margin:"16px 0",textAlign:"center"}}><img src={qrImage} alt="QR Code para conectar o WhatsApp" width="240" height="240"/><p>WhatsApp → Dispositivos conectados → Conectar dispositivo.</p></div>}
+    </div>
+    <div style={{border:"1px solid #eadde5",borderRadius:12,padding:16,marginTop:14}}>
+     <h3>Opção 2 — Conectar com número de telefone</h3>
+     <p>Digite o número do WhatsApp que será conectado, incluindo o código do país.</p>
+     <label htmlFor="wa-phone">Número de telefone</label>
+     <input id="wa-phone" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+5511999999999"/>
+     <button className="primary-button" type="button" onClick={requestPairing} disabled={waBusy||whatsApp.connected||phone.replace(/\\D/g,"").length<10}>{waBusy?"Solicitando código...":"Gerar código de vinculação"}</button>
+     </div>
     {pairingCode&&<p role="status" style={{fontSize:24,fontWeight:700,letterSpacing:3,marginTop:16}}>{pairingCode}</p>}
     <button className="secondary-button" type="button" onClick={syncGroups} disabled={!whatsApp.connected||syncBusy} style={{marginTop:12}}>{syncBusy?<LoaderCircle className="spin" size={16}/>:<RefreshCw size={16}/>} Sincronizar meus grupos</button>
     {syncStatus.completedAt&&<p style={{fontSize:13}}>Última sincronização: {new Date(syncStatus.completedAt).toLocaleString("pt-BR")}</p>}
