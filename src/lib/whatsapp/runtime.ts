@@ -1,10 +1,9 @@
-import makeWASocket, { DisconnectReason, fetchLatestWaWebVersion } from "@whiskeysockets/baileys";
 import pino from "pino";
 import { prisma } from "@/lib/prisma";
 import { encryptWhatsAppSecret } from "@/lib/whatsapp/secret";
 import { usePostgresAuthState } from "@/lib/whatsapp/auth-state";
 
-type Socket = ReturnType<typeof makeWASocket>;
+type Socket = ReturnType<typeof import("@whiskeysockets/baileys").default>;
 type RuntimeState = { userId: string; socket: Socket | null; starting: boolean; stopping: boolean; retryTimer: ReturnType<typeof setTimeout> | null; pairingPhone: string | null };
 const globalKey = "__promoWhatsAppRuntime";
 const globalRuntime = globalThis as typeof globalThis & { [globalKey]?: RuntimeState };
@@ -44,6 +43,7 @@ async function run(userId: string, phone: string | null) {
   runtime.stopping = false;
   runtime.pairingPhone = phone;
   try {
+    const { default: makeWASocket, DisconnectReason, fetchLatestWaWebVersion } = await import("@whiskeysockets/baileys");
     const connection = await prisma.whatsAppConnection.upsert({
       where: { userId }, create: { userId, status: "CONNECTING" },
       update: { status: "CONNECTING", lastError: null },
