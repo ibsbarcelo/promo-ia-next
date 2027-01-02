@@ -110,7 +110,6 @@ model WhatsAppGroup {
   targets     AutomationGroupTarget[]
   deliveries  AutomationDelivery[]
 
-  @@unique([userId, whatsappJid])
   @@index([userId, active, createdAt])
 }
 
