@@ -31,7 +31,8 @@ export function planAutomation(input: { now: Date; settings: PlannerSettings; pu
   const { now, settings, publications, groups } = input;
   if (!publications.length || !groups.length) return [];
   const groupBatchSize = Math.min(settings.groupsPerDispatch, groups.length);
-  const maxDispatchesPerDay = Math.floor(settings.dailyMessageLimit / groupBatchSize);
+  const messagesPerDispatch = Math.min(settings.productsPerDispatch, publications.length) * groupBatchSize;
+  const maxDispatchesPerDay = Math.floor(settings.dailyMessageLimit / messagesPerDispatch);
   if (maxDispatchesPerDay < 1) return [];
   const interval = Math.round((settings.minIntervalMinutes + settings.maxIntervalMinutes) / 2);
   const [startHour, startMinute] = settings.startTime.split(":").map(Number);
@@ -54,7 +55,7 @@ export function planAutomation(input: { now: Date; settings: PlannerSettings; pu
       if (!batch.length) break;
       const groupOffset = (dailyCount * groupBatchSize) % groups.length;
       const selectedGroups = Array.from({ length: groupBatchSize }, (_, i) => groups[(groupOffset + i) % groups.length]);
-      plan.push({ scheduledAt: slot.toISOString(), publicationIds: batch.map(x => x.id), productNames: batch.map(x => x.productName || "Publicação sem produto"), groups: selectedGroups, messageCount: selectedGroups.length });
+      plan.push({ scheduledAt: slot.toISOString(), publicationIds: batch.map(x => x.id), productNames: batch.map(x => x.productName || "Publicação sem produto"), groups: selectedGroups, messageCount: batch.length * selectedGroups.length });
       cursor += batch.length;
       dailyCount++;
       slot = new Date(slot.getTime() + interval * 60_000);
