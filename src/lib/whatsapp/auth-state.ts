@@ -1,15 +1,14 @@
 import {
-  BufferJSON,
   initAuthCreds,
   type AuthenticationState,
   type SignalDataTypeMap,
 } from "@whiskeysockets/baileys";
 import { encryptWhatsAppSecret, decryptWhatsAppSecret } from "@/lib/whatsapp/secret";
 import { prisma } from "@/lib/prisma";
+
 /**
  * Baileys auth state backed by PostgreSQL. Credentials and each Signal key
  * are encrypted independently with AES-256-GCM before being persisted.
- * The encryption key must be supplied only as a server-side environment secret.
  */
 export async function usePostgresAuthState(
   userId: string,
@@ -21,9 +20,33 @@ export async function usePostgresAuthState(
     select: { id: true, encryptedAuthState: true },
   });
 
-  const creds = connection.encryptedAuthState
-    ? decryptWhatsAppSecret<ReturnType<typeof initAuthCreds>>(connection.encryptedAuthState)
-    : initAuthCreds();
+  let creds: ReturnType<typeof initAuthCreds>;
+  if (connection.encryptedAuthState) {
+    try {
+      creds = decryptWhatsAppSecret<ReturnType<typeof initAuthCreds>>(connection.encryptedAuthState);
+    } catch {
+      // The user has not linked a WhatsApp account yet; discard only the
+      // unusable test session and retain products, posts, and group records.
+      await prisma.$transaction([
+        prisma.whatsAppAuthKey.deleteMany({ where: { connectionId: connection.id } }),
+        prisma.whatsAppConnection.update({
+          where: { id: connection.id },
+          data: {
+            encryptedAuthState: null,
+            encryptedQr: null,
+            pairingCodeEncrypted: null,
+            pairingPhoneRequested: null,
+            status: "DISCONNECTED",
+            lastError: null,
+          },
+        }),
+      ]);
+      creds = initAuthCreds();
+      console.warn("[WhatsApp] Sessão de teste inválida reinicializada; os demais dados foram preservados.");
+    }
+  } else {
+    creds = initAuthCreds();
+  }
 
   const keys: AuthenticationState["keys"] = {
     get: async <T extends keyof SignalDataTypeMap>(
