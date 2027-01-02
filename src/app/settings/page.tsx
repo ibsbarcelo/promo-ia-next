@@ -21,7 +21,7 @@ export default function SettingsPage() {
  const [syncStatus,setSyncStatus]=useState<GroupSyncStatus>({requestedAt:null,completedAt:null,error:null,pending:false});
 
  const refreshWhatsApp=useCallback(async()=>{
-  try{const response=await fetch("/api/integrations/whatsapp/status",{cache:"no-store"});if(response.ok)setWhatsApp(await response.json());}catch{}
+  try{const response=await fetch("/api/integrations/whatsapp/status",{cache:"no-store"});const data=await response.json();if(response.ok)setWhatsApp(data);else setNotice(data.error||"Não foi possível consultar o WhatsApp.");}catch{setNotice("Falha de comunicação ao consultar o WhatsApp.");}
  },[]);
 
  useEffect(()=>{
@@ -49,7 +49,20 @@ export default function SettingsPage() {
 
  const requestQr=async()=>{
   setWaBusy(true);setPairingCode("");setNotice("");
-  try{const response=await fetch("/api/integrations/whatsapp/connect",{method:"POST"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível iniciar a conexão.");setNotice("Conexão iniciada. Aguarde o QR Code aparecer.");}
+  try{
+   const response=await fetch("/api/integrations/whatsapp/connect",{method:"POST"});const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Não foi possível iniciar a conexão.");
+   setNotice("Conexão iniciada. Aguardando o QR Code...");const started=Date.now();
+   const poll=window.setInterval(async()=>{
+    try{const result=await fetch("/api/integrations/whatsapp/status",{cache:"no-store"});const payload=await result.json();
+     if(result.ok){setWhatsApp(payload);if(payload.status==="QR_PENDING"){setNotice("QR Code pronto. Leia o código com o segundo número.");window.clearInterval(poll);setWaBusy(false);}
+      else if(payload.connected){setNotice("WhatsApp conectado.");window.clearInterval(poll);setWaBusy(false);}
+      else if(payload.status==="ERROR"||payload.status==="DISCONNECTED"){setNotice(payload.message||"O serviço não conseguiu gerar o QR Code.");window.clearInterval(poll);setWaBusy(false);}
+     }else{setNotice(payload.error||"Falha ao consultar o estado da conexão.");window.clearInterval(poll);setWaBusy(false);}
+     if(Date.now()-started>45000){setNotice("O QR Code não foi gerado em 45 segundos. Confira a mensagem de status e tente novamente.");window.clearInterval(poll);setWaBusy(false);}
+    }catch{if(Date.now()-started>45000){setNotice("O serviço não respondeu ao pedido de conexão. Tente novamente.");window.clearInterval(poll);setWaBusy(false);}}
+   },2000);
+  }
   catch(error){setNotice(error instanceof Error?error.message:"Erro ao iniciar conexão.");setWaBusy(false);}
  };
 
@@ -98,7 +111,7 @@ export default function SettingsPage() {
    </section>
    <section className="product-form" style={{marginTop:20}}>
     <h2><MessageCircle size={22}/> WhatsApp</h2>
-    {loading?<p><LoaderCircle/> Verificando conexão...</p>:whatsApp.connected?<p><CheckCircle2 color="green"/> WhatsApp conectado {whatsApp.connection?.phoneNumber ? "("+whatsApp.connection.phoneNumber+")" : ""}</p>:<p><AlertCircle/> Status: {whatsApp.status}</p>}
+    {loading?<p><LoaderCircle/> Verificando conexão...</p>:whatsApp.connected?<p><CheckCircle2 color="green"/> WhatsApp conectado {whatsApp.connection?.phoneNumber ? "("+whatsApp.connection.phoneNumber+")" : ""}</p>:<p><AlertCircle/> Status: {whatsApp.status}{whatsApp.message ? " — "+whatsApp.message : ""}</p>}
     <p>Conecte pelo QR Code ou pelo código de vinculação. Mantenha esta página aberta durante a conexão.</p>
     {qrImage&&<div style={{margin:"16px 0",textAlign:"center"}}><img src={qrImage} alt="QR Code para conectar o WhatsApp" width="240" height="240"/><p>Abra o WhatsApp no celular e acesse Dispositivos conectados para ler o código.</p></div>}
     <button className="secondary-button" type="button" onClick={requestQr} disabled={waBusy||whatsApp.connected}>{waBusy?"Iniciando conexão...":"Conectar por QR Code"}</button>
