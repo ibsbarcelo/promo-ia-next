@@ -77,6 +77,12 @@ async function processDeliveries(socket: ReturnType<typeof makeWASocket>) {
       where: { userId, status: "SENT", sentAt: { gte: dayStart } },
     });
     if (sentToday >= settings.dailyMessageLimit) return;
+    const latestSent = await prisma.automationDelivery.findFirst({
+      where: { userId, status: "SENT", sentAt: { not: null } },
+      orderBy: { sentAt: "desc" },
+      select: { sentAt: true },
+    });
+    if (latestSent?.sentAt && now.getTime() - latestSent.sentAt.getTime() < settings.minIntervalMinutes * 60_000) return;
 
     const delivery = await prisma.automationDelivery.findFirst({
       where: {
