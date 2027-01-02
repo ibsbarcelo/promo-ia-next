@@ -19,6 +19,7 @@ model User {
   automationSettings AutomationSettings?
   automationDeliveries AutomationDelivery[]
   instagramConnection InstagramConnection?
+  whatsappConnection WhatsAppConnection?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 }
@@ -95,17 +96,19 @@ enum PublicationStatus {
 }
 
 model WhatsAppGroup {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  inviteUrl String?
-  notes     String?
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  targets AutomationGroupTarget[]
-  deliveries AutomationDelivery[]
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  inviteUrl   String?
+  notes       String?
+  active      Boolean  @default(true)
+  whatsappJid String?
+  source      String   @default("MANUAL")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  targets     AutomationGroupTarget[]
+  deliveries  AutomationDelivery[]
 
   @@index([userId, active, createdAt])
 }
@@ -138,9 +141,9 @@ model AutomationGroupTarget {
   @@index([groupId])
 }
 
-
 enum DeliveryStatus {
   PENDING
+  SENDING
   SENT
   FAILED
 }
@@ -151,6 +154,7 @@ model AutomationDelivery {
   publicationId String
   groupId       String
   status        DeliveryStatus @default(PENDING)
+  scheduledAt   DateTime       @default(now())
   attempts      Int            @default(0)
   sentAt        DateTime?
   lastAttemptAt DateTime?
@@ -175,4 +179,51 @@ model InstagramConnection {
   username String?
   connectedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+enum WhatsAppConnectionStatus {
+  DISCONNECTED
+  CONNECTING
+  QR_PENDING
+  PAIRING_CODE_PENDING
+  CONNECTED
+  RECONNECTING
+  ERROR
+}
+
+model WhatsAppConnection {
+  id                    String                     @id @default(cuid())
+  userId                String                     @unique
+  user                  User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status                WhatsAppConnectionStatus   @default(DISCONNECTED)
+  phoneNumber           String?
+  displayName           String?
+  encryptedAuthState    String?                    @db.Text
+  encryptedQr           String?                    @db.Text
+  pairingPhoneRequested String?
+  pairingCodeEncrypted  String?                    @db.Text
+  groupSyncRequestedAt  DateTime?
+  groupSyncCompletedAt  DateTime?
+  groupSyncError        String?
+  lastConnectedAt       DateTime?
+  lastError             String?
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+
+  @@index([status, updatedAt])
+  authKeys WhatsAppAuthKey[]
+}
+
+model WhatsAppAuthKey {
+  id           String            @id @default(cuid())
+  connectionId String
+  connection   WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  keyType      String
+  keyId        String
+  encryptedValue String          @db.Text
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@unique([connectionId, keyType, keyId])
+  @@index([connectionId, keyType])
 }

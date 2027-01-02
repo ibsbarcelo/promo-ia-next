@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Users, Plus, Trash2, LoaderCircle, ExternalLink } from "lucide-react";
+import { ArrowLeft, Users, Plus, Trash2, LoaderCircle, ExternalLink, PauseCircle, PlayCircle } from "lucide-react";
 
 type Group = { id: string; name: string; inviteUrl: string | null; notes: string | null; active: boolean };
 
@@ -11,8 +11,12 @@ export default function GroupsPage() {
   const [name, setName] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const [notes, setNotes] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingGroupId, setUpdatingGroupId] = useState("");
+  const [deletingGroupId, setDeletingGroupId] = useState("");
   const [error, setError] = useState("");
 
   async function load() {
@@ -28,6 +32,14 @@ export default function GroupsPage() {
     }
   }
   useEffect(() => { void load(); }, []);
+
+  const visibleItems = useMemo(() => items.filter(group => {
+    const matchesSearch = (group.name + " " + (group.notes || "")).toLocaleLowerCase().includes(searchTerm.trim().toLocaleLowerCase());
+    const matchesStatus = statusFilter === "ALL" || (statusFilter === "ACTIVE" ? group.active : !group.active);
+    return matchesSearch && matchesStatus;
+  }), [items, searchTerm, statusFilter]);
+  const activeCount = items.filter(group => group.active).length;
+  const pausedCount = items.length - activeCount;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -52,11 +64,36 @@ export default function GroupsPage() {
     }
   }
 
+  async function toggleActive(group: Group) {
+    if (updatingGroupId || deletingGroupId) return;
+    setUpdatingGroupId(group.id);
+    setError("");
+    try {
+      const response = await fetch("/api/groups/" + group.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: !group.active }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível atualizar o grupo.");
+      setItems(current => current.map(item => item.id === group.id ? data : item));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao atualizar grupo.");
+    } finally {
+      setUpdatingGroupId("");
+    }
+  }
+
   async function remove(id: string) {
+    if (updatingGroupId || deletingGroupId) return;
     if (!confirm("Excluir este grupo da sua lista?")) return;
-    const response = await fetch("/api/groups/" + id, { method: "DELETE" });
-    if (response.ok) setItems(current => current.filter(item => item.id !== id));
-    else setError("Não foi possível excluir o grupo.");
+    setDeletingGroupId(id);
+    setError("");
+    try {
+      const response = await fetch("/api/groups/" + id, { method: "DELETE" });
+      if (!response.ok) throw new Error("Não foi possível excluir o grupo.");
+      setItems(current => current.filter(item => item.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Falha ao excluir grupo.");
+    } finally {
+      setDeletingGroupId("");
+    }
   }
 
   return (
@@ -82,16 +119,18 @@ export default function GroupsPage() {
             <button className="primary-button" disabled={saving}>{saving ? <LoaderCircle className="spin" size={16}/> : <Plus size={16}/>} Salvar grupo</button>
           </form>
           <section className="template-list">
-            <div className="panel-heading"><div><h3>Grupos cadastrados</h3><p>{items.length} grupo(s) na sua lista</p></div></div>
+            <div className="panel-heading"><div><h3>Grupos cadastrados</h3><p>{items.length} grupo(s) · {activeCount} ativo(s) · {pausedCount} pausado(s)</p></div></div>
+            {!loading && items.length > 0 && <><input type="search" aria-label="Buscar grupo" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Buscar grupo ou observação..." style={{ width: "100%", marginBottom: 10 }}/><select aria-label="Filtrar grupos por situação" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} style={{ width: "100%", marginBottom: 14 }}><option value="ALL">Todos os grupos</option><option value="ACTIVE">Somente ativos</option><option value="PAUSED">Somente pausados</option></select></>}
             {loading ? <div className="products-empty">Carregando...</div> : items.length === 0 ? (
               <div className="products-empty"><div className="products-empty-icon"><Users size={24}/></div><strong>Nenhum grupo cadastrado</strong><p>Adicione seus grupos para organizar os destinos das divulgações.</p></div>
-            ) : items.map(group => (
+            ) : visibleItems.length === 0 ? <div className="products-empty"><strong>Nenhum grupo encontrado</strong><p>Altere a busca ou o filtro para visualizar seus grupos.</p></div> : visibleItems.map(group => (
               <article className="template-card" key={group.id}>
                 <div className="template-card-top">
                   <strong>{group.name}</strong>
                   <div>
                     {group.inviteUrl && <a className="delete-product" title="Abrir convite" href={group.inviteUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/></a>}
-                    <button className="delete-product" title="Excluir grupo" onClick={() => void remove(group.id)}><Trash2 size={15}/></button>
+                    <button className="delete-product" type="button" disabled={!!updatingGroupId || !!deletingGroupId} title={updatingGroupId === group.id ? "Atualizando..." : group.active ? "Pausar grupo" : "Ativar grupo"} onClick={() => void toggleActive(group)}>{updatingGroupId === group.id ? <LoaderCircle className="spin" size={15}/> : group.active ? <PauseCircle size={15}/> : <PlayCircle size={15}/>}</button>
+                    <button className="delete-product" type="button" disabled={!!updatingGroupId || !!deletingGroupId} title={deletingGroupId === group.id ? "Excluindo..." : "Excluir grupo"} onClick={() => void remove(group.id)}>{deletingGroupId === group.id ? <LoaderCircle className="spin" size={15}/> : <Trash2 size={15}/>}</button>
                   </div>
                 </div>
                 {group.notes && <p>{group.notes}</p>}

@@ -1,0 +1,2 @@
+-- Baseline marker for the pre-existing homologation database.
+-- This database already contains the application tables; do not recreate them.

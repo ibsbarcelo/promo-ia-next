@@ -6,7 +6,15 @@ export async function PATCH(request:NextRequest,context:Context) {
  const user=await getCurrentUser(); if(!user)return NextResponse.json({error:"Não autenticado."},{status:401});
  const {id}=await context.params;
  try {
-  const body=await request.json(),status=String(body.status??"");
+  const body=await request.json();
+  if(typeof body.message==="string"){
+   const message=body.message.trim();
+   if(!message)return NextResponse.json({error:"A mensagem não pode ficar vazia."},{status:400});
+   const result=await prisma.publication.updateMany({where:{id,userId:user.id,status:"DRAFT"},data:{message,mediaUrl:body.mediaUrl??null}});
+   if(!result.count)return NextResponse.json({error:"Rascunho não encontrado ou não pode mais ser editado."},{status:404});
+   return NextResponse.json(await prisma.publication.findFirst({where:{id,userId:user.id}}));
+  }
+  const status=String(body.status??"");
   if(!["DRAFT","APPROVED","SCHEDULED","CANCELLED"].includes(status))return NextResponse.json({error:"Status inválido. O status Enviada só poderá ser definido pela integração de envio."},{status:400});
   let scheduledAt:Date|null|undefined;
   if(status==="SCHEDULED"){scheduledAt=new Date(body.scheduledAt);if(!body.scheduledAt||Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now())return NextResponse.json({error:"Informe uma data e horário futuros para agendar."},{status:400});}
