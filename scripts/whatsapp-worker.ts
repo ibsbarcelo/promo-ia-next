@@ -27,11 +27,20 @@ async function syncGroups(socket: ReturnType<typeof makeWASocket>, connectionId:
       if (!jid.endsWith("@g.us")) continue;
       const subject = typeof metadata.subject === "string" ? metadata.subject.trim() : "";
       if (!subject) continue;
-      await prisma.whatsAppGroup.upsert({
-        where: { userId_whatsappJid: { userId, whatsappJid: jid } },
-        create: { userId, whatsappJid: jid, name: subject.slice(0, 100), source: "WHATSAPP_SYNC", active: true },
-        update: { name: subject.slice(0, 100), source: "WHATSAPP_SYNC" },
+      const existing = await prisma.whatsAppGroup.findFirst({
+        where: { userId, whatsappJid: jid },
+        select: { id: true },
       });
+      if (existing) {
+        await prisma.whatsAppGroup.update({
+          where: { id: existing.id },
+          data: { name: subject.slice(0, 100), source: "WHATSAPP_SYNC" },
+        });
+      } else {
+        await prisma.whatsAppGroup.create({
+          data: { userId, whatsappJid: jid, name: subject.slice(0, 100), source: "WHATSAPP_SYNC", active: true },
+        });
+      }
     }
     await prisma.whatsAppConnection.update({
       where: { id: connectionId },
