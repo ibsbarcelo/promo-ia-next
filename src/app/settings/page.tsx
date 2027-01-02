@@ -47,7 +47,13 @@ export default function SettingsPage() {
   void loadQr();const timer=window.setInterval(loadQr,3000);return ()=>{cancelled=true;window.clearInterval(timer);};
  },[whatsApp.status]);
 
- const requestQr=async()=>{\n  setWaBusy(true);setPairingCode("");setNotice("");\n  try{const response=await fetch("/api/integrations/whatsapp/connect",{method:"POST"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível iniciar a conexão.");setNotice("Conexão iniciada. Aguarde o QR Code aparecer.");}\n  catch(error){setNotice(error instanceof Error?error.message:"Erro ao iniciar conexão.");setWaBusy(false);}\n };\n\n const requestPairing=async()=>{
+ const requestQr=async()=>{
+  setWaBusy(true);setPairingCode("");setNotice("");
+  try{const response=await fetch("/api/integrations/whatsapp/connect",{method:"POST"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível iniciar a conexão.");setNotice("Conexão iniciada. Aguarde o QR Code aparecer.");}
+  catch(error){setNotice(error instanceof Error?error.message:"Erro ao iniciar conexão.");setWaBusy(false);}
+ };
+
+ const requestPairing=async()=>{
   setWaBusy(true);setPairingCode("");setNotice("");
   try{
    const response=await fetch("/api/integrations/whatsapp/pairing",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({phoneNumber:phone.trim()})});
@@ -95,7 +101,8 @@ export default function SettingsPage() {
     {loading?<p><LoaderCircle/> Verificando conexão...</p>:whatsApp.connected?<p><CheckCircle2 color="green"/> WhatsApp conectado {whatsApp.connection?.phoneNumber ? "("+whatsApp.connection.phoneNumber+")" : ""}</p>:<p><AlertCircle/> Status: {whatsApp.status}</p>}
     <p>Conecte pelo QR Code ou pelo código de vinculação. Mantenha esta página aberta durante a conexão.</p>
     {qrImage&&<div style={{margin:"16px 0",textAlign:"center"}}><img src={qrImage} alt="QR Code para conectar o WhatsApp" width="240" height="240"/><p>Abra o WhatsApp no celular e acesse Dispositivos conectados para ler o código.</p></div>}
-    <button className="secondary-button" type="button" onClick={requestQr} disabled={waBusy||whatsApp.connected}>{waBusy?"Iniciando conexão...":"Conectar por QR Code"}</button>\n    <label htmlFor="wa-phone">Ou telefone com código do país</label>
+    <button className="secondary-button" type="button" onClick={requestQr} disabled={waBusy||whatsApp.connected}>{waBusy?"Iniciando conexão...":"Conectar por QR Code"}</button>
+    <label htmlFor="wa-phone">Ou telefone com código do país</label>
     <input id="wa-phone" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+5511999999999"/>
     <button className="primary-button" type="button" onClick={requestPairing} disabled={waBusy||whatsApp.connected}>{waBusy?"Aguardando código...":"Gerar código de vinculação"}</button>
     {pairingCode&&<p role="status" style={{fontSize:24,fontWeight:700,letterSpacing:3,marginTop:16}}>{pairingCode}</p>}
